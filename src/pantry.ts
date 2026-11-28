@@ -1,8 +1,22 @@
 // expiresOn is an optional calendar date (YYYY-MM-DD) with no time zone, so the
-// same date shows the same status wherever the pantry is opened.
-export type Item = { id: string; name: string; quantity: number; unit: string; category: string; location: string; expiresOn?: string };
+// same date shows the same status wherever the pantry is opened. While today is before
+// snoozedUntil (also YYYY-MM-DD), the item is left out of the action queue.
+export type Item = {
+  id: string; name: string; quantity: number; unit: string; category: string; location: string;
+  expiresOn?: string; snoozedUntil?: string;
+};
 export type HistoryEntry = { id: string; text: string; time: string };
-export type Pantry = { items: Item[]; history: HistoryEntry[] };
+
+export const discardReasons = { expired: 'Expired', spoiled: 'Spoiled', leftovers: 'Uneaten leftovers', other: 'Other' } as const;
+export type DiscardReason = keyof typeof discardReasons;
+// One discarded amount, kept as structured data (not just history text) so waste
+// analytics (MMF 5) can be calculated from it. Entries are only ever appended.
+export type DiscardEvent = {
+  id: string; itemId: string; itemName: string; quantity: number; unit: string; category: string;
+  reason: DiscardReason; time: string;
+};
+// discards is optional so pantries saved before it existed still load.
+export type Pantry = { items: Item[]; history: HistoryEntry[]; discards?: DiscardEvent[] };
 
 // Trim floating-point noise (e.g. 0.14 + 1 = 1.1400000000000001) from stored quantities.
 export const roundQuantity = (value: number) => Number(value.toPrecision(15));
@@ -13,7 +27,15 @@ function isItem(value: unknown): value is Item {
   return isRecord(value) && typeof value.id === 'string'
     && ['name', 'unit', 'category', 'location'].every(key => typeof value[key] === 'string')
     && typeof value.quantity === 'number' && Number.isFinite(value.quantity) && value.quantity >= 0
-    && (value.expiresOn === undefined || (typeof value.expiresOn === 'string' && isCalendarDate(value.expiresOn)));
+    && isOptionalDate(value.expiresOn) && isOptionalDate(value.snoozedUntil);
+}
+
+const isOptionalDate = (value: unknown) => value === undefined || (typeof value === 'string' && isCalendarDate(value));
+
+function isDiscardEvent(value: unknown): value is DiscardEvent {
+  return isRecord(value) && ['id', 'itemId', 'itemName', 'unit', 'category', 'time'].every(key => typeof value[key] === 'string')
+    && typeof value.quantity === 'number' && Number.isFinite(value.quantity) && value.quantity > 0
+    && typeof value.reason === 'string' && Object.hasOwn(discardReasons, value.reason);
 }
 
 function isHistoryEntry(value: unknown): value is HistoryEntry {
@@ -23,7 +45,8 @@ function isHistoryEntry(value: unknown): value is HistoryEntry {
 // Structural check for data read back from browser storage.
 export function isPantry(data: unknown): data is Pantry {
   return isRecord(data) && Array.isArray(data.items) && Array.isArray(data.history)
-    && data.items.every(isItem) && data.history.every(isHistoryEntry);
+    && data.items.every(isItem) && data.history.every(isHistoryEntry)
+    && (data.discards === undefined || (Array.isArray(data.discards) && data.discards.every(isDiscardEvent)));
 }
 
 type IdSource = Pick<Crypto, 'getRandomValues'> & { randomUUID?: () => string };
@@ -41,14 +64,17 @@ export function createId(source: IdSource): string {
 
 export type Consumption = { ok: true; amount: number; remaining: number } | { ok: false; error: string };
 
-// Validate a typed consume amount against the stock on hand.
-export function checkConsumption(raw: string, item: Pick<Item, 'name' | 'quantity' | 'unit'>): Consumption {
+// Validate a typed amount to take out of stock (consume or discard) against the stock on hand.
+function checkAmount(raw: string, item: Pick<Item, 'name' | 'quantity' | 'unit'>, verb: 'consume' | 'discard'): Consumption {
   const text = raw.trim();
   const amount = Number(text);
-  if (!text || !Number.isFinite(amount) || amount <= 0) return { ok: false, error: 'Enter a positive amount to consume.' };
-  if (amount > item.quantity) return { ok: false, error: `Cannot consume more than ${item.quantity} ${item.unit} of ${item.name}.` };
+  if (!text || !Number.isFinite(amount) || amount <= 0) return { ok: false, error: `Enter a positive amount to ${verb}.` };
+  if (amount > item.quantity) return { ok: false, error: `Cannot ${verb} more than ${item.quantity} ${item.unit} of ${item.name}.` };
   return { ok: true, amount, remaining: roundQuantity(item.quantity - amount) };
 }
+
+export const checkConsumption = (raw: string, item: Pick<Item, 'name' | 'quantity' | 'unit'>) => checkAmount(raw, item, 'consume');
+export const checkDiscard = (raw: string, item: Pick<Item, 'name' | 'quantity' | 'unit'>) => checkAmount(raw, item, 'discard');
 
 // Day number (days since 1970-01-01) for a YYYY-MM-DD string, or NaN if it is not a real date.
 // Uses UTC so daylight-saving changes never make a day 23 or 25 hours long.
@@ -103,4 +129,38 @@ export function describeDaysLeft(daysLeft: number): string {
   if (daysLeft === 1) return 'Expires tomorrow';
   if (daysLeft === -1) return 'Expired yesterday';
   return daysLeft > 0 ? `Expires in ${daysLeft} days` : `Expired ${-daysLeft} days ago`;
+}
+
+// The calendar date `days` after a YYYY-MM-DD date (assumes a valid date).
+export function addDays(date: string, days: number): string {
+  const result = new Date((dayNumber(date) + days) * 86_400_000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${result.getUTCFullYear()}-${pad(result.getUTCMonth() + 1)}-${pad(result.getUTCDate())}`;
+}
+
+// Snoozing hides an item from the queue for the rest of today; it returns tomorrow.
+export const snoozeDays = 1;
+export const isSnoozed = (item: Pick<Item, 'snoozedUntil'>, today: string) =>
+  item.snoozedUntil !== undefined && daysUntil(item.snoozedUntil, today) > 0;
+
+export type QueueStatus = Exclude<ExpiryStatus, 'stable'>;
+export type QueueEntry = { item: Item; status: QueueStatus; daysLeft: number };
+export const queueOrder: QueueStatus[] = ['expired', 'use-now', 'use-soon'];
+
+// Items that need attention, grouped by status. Each in-stock, dated, non-snoozed item
+// appears in exactly one group (or none if stable), most urgent first within a group.
+export function buildQueue(items: Item[], today: string, policy: ExpiryPolicy = defaultExpiryPolicy) {
+  const groups: Record<QueueStatus, QueueEntry[]> = { 'expired': [], 'use-now': [], 'use-soon': [] };
+  let stable = 0, snoozed = 0;
+  for (const item of items) {
+    const status = triage(item, today, policy);
+    if (item.quantity === 0 || status === 'undated') continue;
+    if (status === 'stable') stable++;
+    else if (isSnoozed(item, today)) snoozed++;
+    else groups[status].push({ item, status, daysLeft: daysUntil(item.expiresOn!, today) });
+  }
+  for (const group of Object.values(groups)) {
+    group.sort((a, b) => a.daysLeft - b.daysLeft || a.item.name.localeCompare(b.item.name));
+  }
+  return { groups, stable, snoozed };
 }

@@ -27,7 +27,7 @@ Open the local URL printed by Vite.
   the edit cannot overwrite a stock change made in the meantime.
 - Keep inventory and history across reloads using browser local storage.
 
-## Expiry triage (MMF 2, in progress)
+## Expiry triage and action queue (MMF 2)
 
 - Record an optional best-by date when adding or editing an item.
 - Each dated item shows a status from today's local date: Expired (date has passed),
@@ -35,7 +35,17 @@ Open the local URL printed by Vite.
   The thresholds live in one swappable expiry policy (`defaultExpiryPolicy` in `src/pantry.ts`).
 - Pantries saved before best-by dates existed load unchanged; an impossible saved date
   (for example 2026-02-30) is treated as invalid saved data.
-- The action queue (consume, snooze, discard) is the next step.
+- The action queue lists in-stock items that are Expired, Use now, or Use soon, most
+  urgent first. Stable and undated items are only counted. Each item appears at most once.
+- From the queue, consume an amount, snooze the item for 1 day, or discard an amount
+  with a reason (Expired, Spoiled, Uneaten leftovers, Other).
+- Snoozing hides the item until tomorrow; the queue re-checks the date every minute, so
+  snoozes and statuses roll over at midnight without a reload. Changing an item's
+  best-by date clears its snooze; other edits keep it.
+- Each discard is saved as a structured event (item, amount, unit, category, reason,
+  time) as well as an activity entry, for the waste analytics in MMF 5. Pantries saved
+  before discard events existed still load.
+- Queue actions are paused while that item's edit form is open.
 
 Consumption rejects blank, nonnumeric, non-finite, zero, negative, and over-stock amounts.
 Successful consumption records the amount and unit in activity history. Decimal
@@ -59,8 +69,8 @@ npm run test:coverage
 
 The build type-checks TypeScript and creates the production bundle in `dist/`.
 Browser tests cover the inventory workflow, reload persistence, quantity
-validation, decimal remainders, failed storage writes, invalid saved data, and
-expiry statuses (using a fixed browser clock).
+validation, decimal remainders, failed storage writes, invalid saved data,
+expiry statuses, and the action queue (using a fixed or simulated browser clock).
 Vitest unit tests in `src/*.test.ts` cover the pure logic in `src/pantry.ts`
 (quantity rounding, saved-data validation, ID generation, consume-amount
-checks, and expiry date math and triage); `npm run test:coverage` reports V8 coverage for that module.
+checks, expiry date math and triage, snoozing, discard validation, and queue grouping); `npm run test:coverage` reports V8 coverage for that module.

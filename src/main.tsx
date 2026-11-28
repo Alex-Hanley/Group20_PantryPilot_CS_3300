@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
-import { checkConsumption, createId, daysUntil, describeDaysLeft, isCalendarDate, isPantry, localDate, roundQuantity,
-  statusLabels, triage, type Item, type Pantry } from './pantry';
+import { addDays, buildQueue, checkConsumption, checkDiscard, createId, daysUntil, describeDaysLeft, discardReasons,
+  isCalendarDate, isPantry, localDate, queueOrder, roundQuantity, snoozeDays, statusLabels, triage,
+  type DiscardEvent, type DiscardReason, type Item, type Pantry, type QueueEntry } from './pantry';
 
 const storageKey = 'pantrypilot.inventory.v1';
 const empty: Pantry = { items: [], history: [] };
@@ -36,12 +37,22 @@ function App() {
   const [editing, setEditing] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [action, setAction] = useState<QueueAction | null>(null);
+  const [today, setToday] = useState(() => localDate(new Date()));
+
+  // Re-check the date every minute so statuses and snoozes roll over at midnight
+  // without a reload. Setting the same string again does not re-render.
+  useEffect(() => {
+    const timer = setInterval(() => setToday(localDate(new Date())), 60_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const newId = () => createId(crypto);
 
-  function commit(items: Item[], text: string) {
+  function commit(items: Item[], text: string, discards = pantry.discards) {
     if (initial.error) return false;
-    const next = { items, history: [{ id: newId(), text, time: new Date().toISOString() }, ...pantry.history] };
+    const next: Pantry = { items, history: [{ id: newId(), text, time: new Date().toISOString() }, ...pantry.history],
+      ...(discards && { discards }) };
     try {
       localStorage.setItem(storageKey, JSON.stringify(next));
       setPantry(next);
@@ -66,9 +77,12 @@ function App() {
       setError('Enter a valid best-by date, or leave it blank.');
       return;
     }
+    // A snooze carries over an edit unless the best-by date itself changed.
+    const previous = pantry.items.find(i => i.id === editing);
+    const snoozedUntil = previous?.expiresOn === expiresOn ? previous?.snoozedUntil : undefined;
     const item: Item = { id: editing ?? newId(), name: form.name.trim(), quantity,
       unit: form.unit.trim(), category: form.category.trim(), location: form.location.trim(),
-      ...(expiresOn && { expiresOn }) };
+      ...(expiresOn && { expiresOn }), ...(snoozedUntil && { snoozedUntil }) };
     const items = editing ? pantry.items.map(i => i.id === editing ? item : i) : [...pantry.items, item];
     if (commit(items, `${editing ? 'Updated' : 'Added'} ${item.name}: ${quantity} ${item.unit}`)) {
       setEditing(null);
@@ -76,17 +90,43 @@ function App() {
     }
   }
 
-  function consume(item: Item) {
-    const result = checkConsumption(amounts[item.id] ?? '1', item);
+  function consume(item: Item, raw: string) {
+    const result = checkConsumption(raw, item);
     if (!result.ok) {
       setError(result.error);
-      return;
+      return false;
     }
     const quantity = result.remaining;
-    if (commit(pantry.items.map(i => i.id === item.id ? { ...i, quantity } : i),
-      `Consumed ${result.amount} ${item.unit} of ${item.name}`)) {
-      setAmounts(current => ({ ...current, [item.id]: '1' }));
+    if (!commit(pantry.items.map(i => i.id === item.id ? { ...i, quantity } : i),
+      `Consumed ${result.amount} ${item.unit} of ${item.name}`)) return false;
+    setAmounts(current => ({ ...current, [item.id]: '1' }));
+    return true;
+  }
+
+  function snooze(item: Item) {
+    const snoozedUntil = addDays(today, snoozeDays);
+    if (commit(pantry.items.map(i => i.id === item.id ? { ...i, snoozedUntil } : i),
+      `Snoozed ${item.name} until ${snoozedUntil}`) && action?.id === item.id) setAction(null);
+  }
+
+  function discard(item: Item, raw: string, reason: DiscardReason) {
+    const result = checkDiscard(raw, item);
+    if (!result.ok) {
+      setError(result.error);
+      return false;
     }
+    const quantity = result.remaining;
+    const event: DiscardEvent = { id: newId(), itemId: item.id, itemName: item.name, quantity: result.amount,
+      unit: item.unit, category: item.category, reason, time: new Date().toISOString() };
+    return commit(pantry.items.map(i => i.id === item.id ? { ...i, quantity } : i),
+      `Discarded ${result.amount} ${item.unit} of ${item.name} (${discardReasons[reason]})`, [event, ...pantry.discards ?? []]);
+  }
+
+  function submitAction(event: FormEvent, item: Item) {
+    event.preventDefault();
+    if (!action) return;
+    const done = action.mode === 'consume' ? consume(item, action.amount) : discard(item, action.amount, action.reason);
+    if (done) setAction(null);
   }
 
   function adjust(item: Item, delta: number) {
@@ -96,12 +136,28 @@ function App() {
       `${delta < 0 ? 'Consumed' : 'Restored'} 1 ${item.unit} of ${item.name}`);
   }
 
-  const today = localDate(new Date());
+  const queue = buildQueue(pantry.items, today);
+  const queued = queueOrder.flatMap(status => queue.groups[status]);
+  const locked = (item: Item) => Boolean(initial.error) || editing === item.id;
   const visible = pantry.items.filter(i => `${i.name} ${i.category} ${i.location}`.toLowerCase().includes(query.toLowerCase()));
   return <main>
     <header><p className="eyebrow">PANTRYPILOT / TEAM 20</p><h1>Your pantry, in view.</h1>
       <p>Keep track of what you have and what you use.</p><small>Starter version · Saved in this browser only</small></header>
     {error && <p role="alert" className="error">{error}</p>}
+    <section aria-labelledby="queue-heading">
+      <h2 id="queue-heading">Action queue <span>{queued.length}</span></h2>
+      {queued.length === 0 ? <p className="empty">Nothing needs attention right now.</p> :
+        queueOrder.filter(status => queue.groups[status].length).map(status => <div key={status} className="queue-group">
+          <h3><span className={`status status-${status}`}>{statusLabels[status]}</span> {queue.groups[status].length}</h3>
+          <ul className="queue">{queue.groups[status].map(entry => <QueueRow key={entry.item.id} entry={entry}
+            action={action?.id === entry.item.id ? action : null} locked={locked(entry.item)} setAction={setAction}
+            onSnooze={() => snooze(entry.item)} onSubmit={event => submitAction(event, entry.item)} />)}</ul>
+        </div>)}
+      {(queue.stable > 0 || queue.snoozed > 0) && <small>
+        {[queue.stable > 0 && `${queue.stable} stable`, queue.snoozed > 0 && `${queue.snoozed} snoozed until tomorrow`]
+          .filter(Boolean).join(' · ')}
+      </small>}
+    </section>
     <section aria-labelledby="item-heading">
       <h2 id="item-heading">{editing ? 'Edit item' : 'Add a pantry item'}</h2>
       <form onSubmit={save}>
@@ -127,7 +183,7 @@ function App() {
           {editing === item.id && <p className="editing-note">Editing. Save or cancel to consume or restore.</p>}</div>
           <strong>{item.quantity} {item.unit}</strong>
           <div className="actions">
-            <form className="consume-form" onSubmit={event => { event.preventDefault(); consume(item); }}>
+            <form className="consume-form" onSubmit={event => { event.preventDefault(); consume(item, amounts[item.id] ?? '1'); }}>
               <label>Amount ({item.unit})
                 <input className="consume-amount" inputMode="decimal" aria-label={`Amount to consume for ${item.name}`}
                   value={amounts[item.id] ?? '1'} disabled={item.quantity === 0 || Boolean(initial.error) || editing === item.id}
@@ -154,6 +210,39 @@ function App() {
       </li>)}</ul> : <p className="empty">Your inventory changes will appear here.</p>}
     </section>
   </main>;
+}
+
+type QueueAction = { id: string; mode: 'consume' | 'discard'; amount: string; reason: DiscardReason };
+
+// One item in the action queue: consume, snooze, or discard it. Consume and Discard open a
+// small inline form for the amount (and the reason, for a discard).
+function QueueRow({ entry, action, locked, setAction, onSnooze, onSubmit }: {
+  entry: QueueEntry; action: QueueAction | null; locked: boolean;
+  setAction: (action: QueueAction | null) => void; onSnooze: () => void; onSubmit: (event: FormEvent) => void;
+}) {
+  const { item, daysLeft } = entry;
+  const open = (mode: QueueAction['mode']) =>
+    setAction({ id: item.id, mode, amount: mode === 'discard' ? String(item.quantity) : '1', reason: 'expired' });
+  return <li>
+    <div><h4>{item.name}</h4><p>{item.quantity} {item.unit} · {describeDaysLeft(daysLeft)}</p></div>
+    {action && !locked ? <form className="queue-form" onSubmit={onSubmit}>
+      <label>Amount ({item.unit})
+        <input inputMode="decimal" aria-label={`Amount of ${item.name} to ${action.mode}`} value={action.amount}
+          onChange={event => setAction({ ...action, amount: event.target.value })} />
+      </label>
+      {action.mode === 'discard' && <label>Reason
+        <select value={action.reason} onChange={event => setAction({ ...action, reason: event.target.value as DiscardReason })}>
+          {Object.entries(discardReasons).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>}
+      <button type="submit" aria-label={`Confirm ${action.mode} ${item.name}`}>{action.mode === 'consume' ? 'Consume' : 'Discard'}</button>
+      <button type="button" className="secondary" onClick={() => setAction(null)}>Cancel</button>
+    </form> : <div className="actions">
+      <button className="secondary" disabled={locked} onClick={() => open('consume')} aria-label={`Consume ${item.name} from queue`}>Consume…</button>
+      <button className="secondary" disabled={locked} onClick={onSnooze} aria-label={`Snooze ${item.name} for 1 day`}>Snooze 1 day</button>
+      <button className="secondary" disabled={locked} onClick={() => open('discard')} aria-label={`Discard ${item.name}`}>Discard…</button>
+    </div>}
+  </li>;
 }
 
 // Best-by date and triage status for one inventory row; nothing for undated items.
