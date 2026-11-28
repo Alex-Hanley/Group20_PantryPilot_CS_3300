@@ -27,6 +27,16 @@ Open the local URL printed by Vite.
   the edit cannot overwrite a stock change made in the meantime.
 - Keep inventory and history across reloads using browser local storage.
 
+## Expiry triage (MMF 2, in progress)
+
+- Record an optional best-by date when adding or editing an item.
+- Each dated item shows a status from today's local date: Expired (date has passed),
+  Use now (today through 2 days out), Use soon (3 to 7 days out), or Stable (later).
+  The thresholds live in one swappable expiry policy (`defaultExpiryPolicy` in `src/pantry.ts`).
+- Pantries saved before best-by dates existed load unchanged; an impossible saved date
+  (for example 2026-02-30) is treated as invalid saved data.
+- The action queue (consume, snooze, discard) is the next step.
+
 Consumption rejects blank, nonnumeric, non-finite, zero, negative, and over-stock amounts.
 Successful consumption records the amount and unit in activity history. Decimal
 results are normalized to 15 significant digits for ordinary pantry quantities;
@@ -49,7 +59,8 @@ npm run test:coverage
 
 The build type-checks TypeScript and creates the production bundle in `dist/`.
 Browser tests cover the inventory workflow, reload persistence, quantity
-validation, decimal remainders, failed storage writes, and invalid saved data.
+validation, decimal remainders, failed storage writes, invalid saved data, and
+expiry statuses (using a fixed browser clock).
 Vitest unit tests in `src/*.test.ts` cover the pure logic in `src/pantry.ts`
-(quantity rounding, saved-data validation, ID generation, and consume-amount
-checks); `npm run test:coverage` reports V8 coverage for that module.
+(quantity rounding, saved-data validation, ID generation, consume-amount
+checks, and expiry date math and triage); `npm run test:coverage` reports V8 coverage for that module.

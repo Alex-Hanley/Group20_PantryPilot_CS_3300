@@ -38,3 +38,10 @@ time { flex-shrink: 0; }
 .consume-amount { max-width: 100px; }
 .actions { align-items: end; }
 .inventory .editing-note { margin-top: 4px; color: #7a5a12; }
+.inventory .expiry { margin-top: 6px; }
+.expiry time { color: inherit; }
+.status { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: .75rem; font-weight: 700; }
+.status-expired { color: #922b21; background: #fff0ed; }
+.status-use-now { color: #7a4a00; background: #fdebc8; }
+.status-use-soon { color: #5c5a12; background: #f6f3d2; }
+.status-stable { color: #285a3e; background: #edf2e8; }

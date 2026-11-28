@@ -1,11 +1,20 @@
 import { useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
-import { checkConsumption, createId, isPantry, roundQuantity, type Item, type Pantry } from './pantry';
+import { checkConsumption, createId, daysUntil, describeDaysLeft, isCalendarDate, isPantry, localDate, roundQuantity,
+  statusLabels, triage, type Item, type Pantry } from './pantry';
 
 const storageKey = 'pantrypilot.inventory.v1';
 const empty: Pantry = { items: [], history: [] };
-const blank = { name: '', quantity: '1', unit: 'each', category: '', location: 'Pantry' };
+const blank = { name: '', quantity: '1', unit: 'each', category: '', location: 'Pantry', expiresOn: '' };
+const fields = [
+  { key: 'name', label: 'Name', type: 'text', required: true },
+  { key: 'quantity', label: 'Quantity', type: 'number', required: true },
+  { key: 'unit', label: 'Unit', type: 'text', required: true },
+  { key: 'category', label: 'Category (optional)', type: 'text', required: false },
+  { key: 'location', label: 'Location', type: 'text', required: true },
+  { key: 'expiresOn', label: 'Best by (optional)', type: 'date', required: false },
+] as const;
 
 function load(): { pantry: Pantry; error: string } {
   try {
@@ -52,8 +61,14 @@ function App() {
       setError('Enter a name, unit, location, and a quantity of zero or more.');
       return;
     }
+    const expiresOn = form.expiresOn.trim();
+    if (expiresOn && !isCalendarDate(expiresOn)) {
+      setError('Enter a valid best-by date, or leave it blank.');
+      return;
+    }
     const item: Item = { id: editing ?? newId(), name: form.name.trim(), quantity,
-      unit: form.unit.trim(), category: form.category.trim(), location: form.location.trim() };
+      unit: form.unit.trim(), category: form.category.trim(), location: form.location.trim(),
+      ...(expiresOn && { expiresOn }) };
     const items = editing ? pantry.items.map(i => i.id === editing ? item : i) : [...pantry.items, item];
     if (commit(items, `${editing ? 'Updated' : 'Added'} ${item.name}: ${quantity} ${item.unit}`)) {
       setEditing(null);
@@ -81,6 +96,7 @@ function App() {
       `${delta < 0 ? 'Consumed' : 'Restored'} 1 ${item.unit} of ${item.name}`);
   }
 
+  const today = localDate(new Date());
   const visible = pantry.items.filter(i => `${i.name} ${i.category} ${i.location}`.toLowerCase().includes(query.toLowerCase()));
   return <main>
     <header><p className="eyebrow">PANTRYPILOT / TEAM 20</p><h1>Your pantry, in view.</h1>
@@ -90,10 +106,10 @@ function App() {
       <h2 id="item-heading">{editing ? 'Edit item' : 'Add a pantry item'}</h2>
       <form onSubmit={save}>
         <fieldset disabled={Boolean(initial.error)}>
-          {(['name', 'quantity', 'unit', 'category', 'location'] as const).map(key => <label key={key}>
-            {key.charAt(0).toUpperCase() + key.slice(1)}{key === 'category' ? ' (optional)' : ''}
-            <input name={key} type={key === 'quantity' ? 'number' : 'text'} min={key === 'quantity' ? 0 : undefined}
-              step={key === 'quantity' ? 'any' : undefined} required={key !== 'category'} value={form[key]}
+          {fields.map(({ key, label, type, required }) => <label key={key}>
+            {label}
+            <input name={key} type={type} min={key === 'quantity' ? 0 : undefined}
+              step={key === 'quantity' ? 'any' : undefined} required={required} value={form[key]}
               onChange={e => setForm({ ...form, [key]: e.target.value })} />
           </label>)}
           <button type="submit">{editing ? 'Save changes' : 'Add item'}</button>
@@ -107,6 +123,7 @@ function App() {
       {visible.length === 0 ? <p className="empty">{pantry.items.length ? 'No matching items.' : 'Your pantry is empty. Add your first item above.'}</p> :
         <ul className="inventory">{visible.map(item => <li key={item.id}>
         <div><h3>{item.name}</h3><p>{item.category || 'Uncategorized'} · {item.location}</p>
+          <Expiry item={item} today={today} />
           {editing === item.id && <p className="editing-note">Editing. Save or cancel to consume or restore.</p>}</div>
           <strong>{item.quantity} {item.unit}</strong>
           <div className="actions">
@@ -121,7 +138,7 @@ function App() {
             </form>
             <button className="secondary" onClick={() => adjust(item, 1)} disabled={editing === item.id}
               aria-label={`Restore 1 ${item.unit} of ${item.name}`}>Restore 1</button>
-            <button className="secondary" onClick={() => { setEditing(item.id); setForm({ ...item, quantity: String(item.quantity) }); }} aria-label={`Edit ${item.name}`}>Edit</button>
+            <button className="secondary" onClick={() => { setEditing(item.id); setForm({ ...item, quantity: String(item.quantity), expiresOn: item.expiresOn ?? '' }); }} aria-label={`Edit ${item.name}`}>Edit</button>
             <button className="secondary" onClick={() => {
               if (window.confirm(`Remove ${item.name} from the pantry?`) && commit(pantry.items.filter(i => i.id !== item.id), `Removed ${item.name}`) && editing === item.id) {
                 setEditing(null); setForm(blank);
@@ -137,6 +154,16 @@ function App() {
       </li>)}</ul> : <p className="empty">Your inventory changes will appear here.</p>}
     </section>
   </main>;
+}
+
+// Best-by date and triage status for one inventory row; nothing for undated items.
+function Expiry({ item, today }: { item: Item; today: string }) {
+  const status = triage(item, today);
+  if (!item.expiresOn || status === 'undated') return null;
+  return <p className="expiry">
+    <span className={`status status-${status}`}>{statusLabels[status]}</span>
+    {' '}{describeDaysLeft(daysUntil(item.expiresOn, today))} · Best by <time dateTime={item.expiresOn}>{item.expiresOn}</time>
+  </p>;
 }
 
 createRoot(document.getElementById('root')!).render(<App />);
