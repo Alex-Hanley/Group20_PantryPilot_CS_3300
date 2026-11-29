@@ -47,7 +47,7 @@ Open the local URL printed by Vite.
   before discard events existed still load.
 - Queue actions are paused while that item's edit form is open.
 
-## Waste analytics (MMF 5, in progress)
+## Waste analytics and goals (MMF 5)
 
 - Discard any in-stock item from the inventory list as well as from the action queue,
   with an amount, a reason, and an optional estimated cost in dollars (rounded to the cent).
@@ -57,7 +57,14 @@ Open the local URL printed by Vite.
 - Filter by date range (inclusive, in local dates), category, and reason.
 - Everything is calculated from the stored discard events (`src/waste.ts`); no totals are
   stored separately. Discards saved before costs existed still load.
-- A monthly waste goal and CSV export of the filtered summary are the next step.
+- Set a monthly limit on the estimated cost of discarded food (zero means a zero-waste
+  month). The goal shows this month's total against the limit, the days left, last
+  month's total, and a status: On track, Close to the limit (from 80% of the limit),
+  or Over the goal. Discards without a cost estimate are not counted and are noted.
+  The goal always covers the whole current month; the filters do not change it.
+- Export CSV downloads the filtered summary on screen (filter, totals, and the month,
+  category, and reason breakdowns). Text a spreadsheet would treat as a formula is
+  prefixed with an apostrophe.
 
 Consumption rejects blank, nonnumeric, non-finite, zero, negative, and over-stock amounts.
 Successful consumption records the amount and unit in activity history. Decimal
@@ -82,8 +89,10 @@ npm run test:coverage
 The build type-checks TypeScript and creates the production bundle in `dist/`.
 Browser tests cover the inventory workflow, reload persistence, quantity
 validation, decimal remainders, failed storage writes, invalid saved data,
-expiry statuses, the action queue, and waste recording and filtering (using a fixed or
+expiry statuses, the action queue, waste recording and filtering, and the monthly goal
+and CSV export (using a fixed or
 simulated browser clock).
 Vitest unit tests in `src/*.test.ts` cover the pure logic in `src/pantry.ts` and `src/waste.ts`
 (quantity rounding, saved-data validation, ID generation, consume-amount
-checks, expiry date math and triage, snoozing, discard and cost validation, queue grouping, and waste filtering and totals); `npm run test:coverage` reports V8 coverage for those modules.
+checks, expiry date math and triage, snoozing, discard and cost validation, queue grouping, waste filtering and totals, goal progress,
+and CSV export); `npm run test:coverage` reports V8 coverage for those modules.

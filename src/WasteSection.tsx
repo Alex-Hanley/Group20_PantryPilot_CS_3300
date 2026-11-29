@@ -1,9 +1,18 @@
-import { useState } from 'react';
-import { discardReasons, type DiscardEvent, type DiscardReason } from './pantry';
-import { categoryLabel, formatCost, noFilter, summarizeWaste, wasteCategories, type WasteFilter, type WasteRow } from './waste';
+import { useState, type FormEvent } from 'react';
+import { discardReasons, type DiscardEvent, type DiscardReason, type WasteGoal } from './pantry';
+import {
+  categoryLabel, checkGoal, formatCost, goalProgress, monthLabel, noFilter, summarizeWaste, wasteCategories, wasteCsv,
+  type WasteFilter, type WasteRow,
+} from './waste';
 
-// Waste analytics: filter the recorded discards and see totals by month, category, and reason.
-export function WasteSection({ discards }: { discards: DiscardEvent[] }) {
+type Props = {
+  discards: DiscardEvent[]; goal: WasteGoal | undefined; today: string; disabled: boolean;
+  onSaveGoal: (monthlyLimit: number | null) => boolean; onError: (message: string) => void;
+};
+
+// Waste analytics: a monthly goal, then the recorded discards filtered and totalled by
+// month, category, and reason, with the filtered summary available as a CSV download.
+export function WasteSection({ discards, goal, today, disabled, onSaveGoal, onError }: Props) {
   const [filter, setFilter] = useState<WasteFilter>(noFilter);
   const summary = summarizeWaste(discards, filter);
   const filtered = Object.values(filter).some(Boolean);
@@ -11,6 +20,7 @@ export function WasteSection({ discards }: { discards: DiscardEvent[] }) {
 
   return <section aria-labelledby="waste-heading">
     <h2 id="waste-heading">Waste</h2>
+    <GoalPanel discards={discards} goal={goal} today={today} disabled={disabled} onSaveGoal={onSaveGoal} onError={onError} />
     {discards.length === 0 ? <p className="empty">Discarded food will appear here. Use Discard in the queue or inventory to record it.</p> : <>
       <div className="waste-filters" role="group" aria-label="Waste filters">
         <label>From<input type="date" value={filter.from} onChange={event => set({ from: event.target.value })} /></label>
@@ -28,6 +38,8 @@ export function WasteSection({ discards }: { discards: DiscardEvent[] }) {
           </select>
         </label>
         <button type="button" className="secondary" disabled={!filtered} onClick={() => setFilter(noFilter)}>Clear filters</button>
+        <button type="button" className="secondary" disabled={summary.count === 0}
+          onClick={() => download(`pantrypilot-waste-${today}.csv`, wasteCsv(summary, filter))}>Export CSV</button>
       </div>
       {filter.from && filter.to && filter.from > filter.to && <p className="hint">The From date is after the To date.</p>}
       <p className="waste-total" aria-live="polite">
@@ -63,4 +75,61 @@ function Breakdown({ title, rows }: { title: string; rows: WasteRow[] }) {
       <th scope="col">Discards</th><th scope="col">Est. cost</th></tr></thead>
     <tbody>{rows.map(row => <tr key={row.key}><th scope="row">{row.label}</th><td>{row.count}</td><td>{formatCost(row.cost)}</td></tr>)}</tbody>
   </table>;
+}
+
+// Save text as a file in the browser. The byte-order mark lets Excel read the CSV as UTF-8.
+function download(filename: string, text: string) {
+  const url = URL.createObjectURL(new Blob(['\ufeff', text], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+const statusText = { 'on-track': 'On track', 'near': 'Close to the limit', 'over': 'Over the goal' };
+
+// Set, change, or remove the monthly limit, and show this month's progress against it.
+function GoalPanel({ discards, goal, today, disabled, onSaveGoal, onError }: Props) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const editing = draft !== null || !goal;
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const result = checkGoal(draft ?? '');
+    if (!result.ok) return onError(result.error);
+    if (onSaveGoal(result.limit)) setDraft(null);
+  }
+
+  const progress = goal && goalProgress(discards, goal.monthlyLimit, today);
+  return <div className="goal" role="group" aria-labelledby="goal-heading">
+    <h3 id="goal-heading">Monthly goal</h3>
+    {progress && <>
+      <p className="goal-amount"><strong>{formatCost(progress.spent)}</strong> of {formatCost(progress.limit)} in {monthLabel(progress.month)}</p>
+      <meter aria-label="Waste this month compared with the goal" min={0} max={Math.max(progress.limit, progress.spent, 0.01)}
+        value={progress.spent} low={progress.limit * 0.8} high={progress.limit} optimum={0} />
+      <p className={`goal-status goal-${progress.status}`}>
+        {statusText[progress.status]} · {progress.status === 'over'
+          ? `${formatCost(progress.spent - progress.limit)} over`
+          : `${formatCost(progress.remaining)} left`} with {progress.daysLeft} {progress.daysLeft === 1 ? 'day' : 'days'} to go this month
+      </p>
+      <small>
+        Last month ({monthLabel(progress.previousMonth)}): {formatCost(progress.previousSpent)}
+        {progress.uncosted > 0 && ` · ${progress.uncosted} ${progress.uncosted === 1 ? 'discard' : 'discards'} this month without a cost estimate ${progress.uncosted === 1 ? 'is' : 'are'} not counted`}
+      </small>
+    </>}
+    {editing ? <form className="goal-form" onSubmit={submit}>
+      {!goal && <p className="empty">Set a limit on the estimated cost of food thrown away each month.</p>}
+      <label>Monthly limit ($)
+        <input inputMode="decimal" placeholder="25.00" value={draft ?? ''} disabled={disabled}
+          onChange={event => setDraft(event.target.value)} />
+      </label>
+      <button type="submit" disabled={disabled}>{goal ? 'Save goal' : 'Set goal'}</button>
+      {goal && <button type="button" className="secondary" onClick={() => setDraft(null)}>Cancel</button>}
+    </form> : <div className="actions">
+      <button type="button" className="secondary" disabled={disabled} onClick={() => setDraft(String(goal.monthlyLimit))}>Change goal</button>
+      <button type="button" className="secondary" disabled={disabled}
+        onClick={() => window.confirm('Remove the monthly waste goal?') && onSaveGoal(null)}>Remove goal</button>
+    </div>}
+  </div>;
 }

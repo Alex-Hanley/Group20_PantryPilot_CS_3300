@@ -65,3 +65,79 @@ export const wasteCategories = (events: DiscardEvent[]) =>
   [...new Set(events.map(event => categoryLabel(event.category)))].sort((a, b) => a.localeCompare(b));
 
 export const formatCost = (cost: number) => cost.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+
+// ---- Monthly goal ----
+
+export type GoalCheck = { ok: true; limit: number } | { ok: false; error: string };
+
+// Validate a typed monthly limit: a dollar amount of zero or more (a leading $ is allowed).
+// Zero is allowed and means a zero-waste month.
+export function checkGoal(raw: string): GoalCheck {
+  const text = raw.trim().replace(/^\$/, '');
+  const limit = Number(text);
+  if (!text || !Number.isFinite(limit) || limit < 0) return { ok: false, error: 'Enter a monthly limit of zero dollars or more.' };
+  return { ok: true, limit: Math.round(limit * 100) / 100 };
+}
+
+// Share of the limit at which progress turns from "on track" to "close to the limit".
+export const goalWarningShare = 0.8;
+
+export type GoalStatus = 'on-track' | 'near' | 'over';
+export type GoalProgress = {
+  month: string; spent: number; limit: number; remaining: number; status: GoalStatus;
+  uncosted: number; daysLeft: number; previousMonth: string; previousSpent: number;
+};
+
+const monthOf = (date: string) => date.slice(0, 7);
+function previousMonthOf(month: string) {
+  const [year, m] = month.split('-').map(Number);
+  return m === 1 ? `${year - 1}-12` : `${year}-${String(m - 1).padStart(2, '0')}`;
+}
+
+// Progress for the month containing `today`, from every discard (filters do not apply).
+export function goalProgress(all: DiscardEvent[], limit: number, today: string, dayOf: DayOf = localDayOf): GoalProgress {
+  const month = monthOf(today);
+  const previousMonth = previousMonthOf(month);
+  const inMonth = (m: string) => all.filter(event => monthOf(dayOf(event.time)) === m);
+  const thisMonth = inMonth(month);
+  const spent = thisMonth.reduce((total, event) => addCost(total, event.cost), 0);
+  const [year, m, day] = today.split('-').map(Number);
+  const daysInMonth = new Date(Date.UTC(year, m, 0)).getUTCDate();
+  return {
+    month, spent, limit,
+    remaining: Math.max(0, addCost(limit, -spent)),
+    status: spent > limit ? 'over' : limit > 0 && spent >= limit * goalWarningShare ? 'near' : 'on-track',
+    uncosted: thisMonth.filter(event => event.cost === undefined).length,
+    daysLeft: daysInMonth - day + 1, // including today
+    previousMonth,
+    previousSpent: inMonth(previousMonth).reduce((total, event) => addCost(total, event.cost), 0),
+  };
+}
+
+// ---- CSV export ----
+
+export function describeFilter(filter: WasteFilter): string {
+  const dates = filter.from || filter.to ? `${filter.from || 'any date'} to ${filter.to || 'any date'}` : 'All dates';
+  return [dates, filter.category || 'All categories', filter.reason ? discardReasons[filter.reason] : 'All reasons'].join('; ');
+}
+
+// Quote a CSV field when needed, and neutralize text a spreadsheet would run as a formula.
+export function csvField(value: string | number): string {
+  let text = String(value);
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+// The summary currently on screen, one row per total and breakdown line.
+export function wasteCsv(summary: WasteSummary, filter: WasteFilter): string {
+  const rows: (string | number)[][] = [
+    ['Section', 'Name', 'Discards', 'Estimated cost (USD)'],
+    ['Filter', describeFilter(filter), '', ''],
+    ['Total', 'All matching discards', summary.count, summary.cost.toFixed(2)],
+    ['Total', 'Without a cost estimate', summary.uncosted, ''],
+    ...summary.byMonth.map(row => ['Month', row.label, row.count, row.cost.toFixed(2)]),
+    ...summary.byCategory.map(row => ['Category', row.label, row.count, row.cost.toFixed(2)]),
+    ...summary.byReason.map(row => ['Reason', row.label, row.count, row.cost.toFixed(2)]),
+  ];
+  return rows.map(row => row.map(csvField).join(',')).join('\r\n') + '\r\n';
+}

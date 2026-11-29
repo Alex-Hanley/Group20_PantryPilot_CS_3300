@@ -110,6 +110,16 @@ describe('isPantry', () => {
     expect(isPantry({ items: [], history: [], discards })).toBe(false);
   });
 
+  it('accepts a waste goal of zero or more', () => {
+    expect(isPantry({ items: [], history: [], wasteGoal: { monthlyLimit: 0 } })).toBe(true);
+    expect(isPantry({ items: [], history: [], wasteGoal: { monthlyLimit: 25.5 } })).toBe(true);
+  });
+
+  it.each([null, 25, {}, { monthlyLimit: -1 }, { monthlyLimit: '25' }, { monthlyLimit: Infinity }])(
+    'rejects a waste goal of %j', wasteGoal => {
+      expect(isPantry({ items: [], history: [], wasteGoal })).toBe(false);
+    });
+
   it('rejects a malformed history entry', () => {
     expect(isPantry({ items: [], history: [{ ...entry, id: 1 }] })).toBe(false);
   });
