@@ -47,6 +47,18 @@ Open the local URL printed by Vite.
   before discard events existed still load.
 - Queue actions are paused while that item's edit form is open.
 
+## Waste analytics (MMF 5, in progress)
+
+- Discard any in-stock item from the inventory list as well as from the action queue,
+  with an amount, a reason, and an optional estimated cost in dollars (rounded to the cent).
+  A blank cost is saved as "not recorded" rather than $0.
+- The Waste section totals the estimated cost and number of discards, and breaks them
+  down by month, category, and reason, with a list of the matching discards.
+- Filter by date range (inclusive, in local dates), category, and reason.
+- Everything is calculated from the stored discard events (`src/waste.ts`); no totals are
+  stored separately. Discards saved before costs existed still load.
+- A monthly waste goal and CSV export of the filtered summary are the next step.
+
 Consumption rejects blank, nonnumeric, non-finite, zero, negative, and over-stock amounts.
 Successful consumption records the amount and unit in activity history. Decimal
 results are normalized to 15 significant digits for ordinary pantry quantities;
@@ -70,7 +82,8 @@ npm run test:coverage
 The build type-checks TypeScript and creates the production bundle in `dist/`.
 Browser tests cover the inventory workflow, reload persistence, quantity
 validation, decimal remainders, failed storage writes, invalid saved data,
-expiry statuses, and the action queue (using a fixed or simulated browser clock).
-Vitest unit tests in `src/*.test.ts` cover the pure logic in `src/pantry.ts`
+expiry statuses, the action queue, and waste recording and filtering (using a fixed or
+simulated browser clock).
+Vitest unit tests in `src/*.test.ts` cover the pure logic in `src/pantry.ts` and `src/waste.ts`
 (quantity rounding, saved-data validation, ID generation, consume-amount
-checks, expiry date math and triage, snoozing, discard validation, and queue grouping); `npm run test:coverage` reports V8 coverage for that module.
+checks, expiry date math and triage, snoozing, discard and cost validation, queue grouping, and waste filtering and totals); `npm run test:coverage` reports V8 coverage for those modules.

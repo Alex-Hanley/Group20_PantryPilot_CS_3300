@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
-import { addDays, buildQueue, checkConsumption, checkDiscard, createId, daysUntil, describeDaysLeft, discardReasons,
+import { addDays, buildQueue, checkConsumption, checkCost, checkDiscard, createId, daysUntil, describeDaysLeft, discardReasons,
   isCalendarDate, isPantry, localDate, queueOrder, roundQuantity, snoozeDays, statusLabels, triage,
   type DiscardEvent, type DiscardReason, type Item, type Pantry, type QueueEntry } from './pantry';
+import { WasteSection } from './WasteSection';
 
 const storageKey = 'pantrypilot.inventory.v1';
 const empty: Pantry = { items: [], history: [] };
@@ -37,7 +38,7 @@ function App() {
   const [editing, setEditing] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [amounts, setAmounts] = useState<Record<string, string>>({});
-  const [action, setAction] = useState<QueueAction | null>(null);
+  const [action, setAction] = useState<StockAction | null>(null);
   const [today, setToday] = useState(() => localDate(new Date()));
 
   // Re-check the date every minute so statuses and snoozes roll over at midnight
@@ -109,15 +110,17 @@ function App() {
       `Snoozed ${item.name} until ${snoozedUntil}`) && action?.id === item.id) setAction(null);
   }
 
-  function discard(item: Item, raw: string, reason: DiscardReason) {
+  function discard(item: Item, raw: string, reason: DiscardReason, rawCost: string) {
     const result = checkDiscard(raw, item);
-    if (!result.ok) {
-      setError(result.error);
+    const costResult = checkCost(rawCost);
+    if (!result.ok || !costResult.ok) {
+      setError(!result.ok ? result.error : !costResult.ok ? costResult.error : '');
       return false;
     }
     const quantity = result.remaining;
     const event: DiscardEvent = { id: newId(), itemId: item.id, itemName: item.name, quantity: result.amount,
-      unit: item.unit, category: item.category, reason, time: new Date().toISOString() };
+      unit: item.unit, category: item.category, reason, time: new Date().toISOString(),
+      ...(costResult.cost !== undefined && { cost: costResult.cost }) };
     return commit(pantry.items.map(i => i.id === item.id ? { ...i, quantity } : i),
       `Discarded ${result.amount} ${item.unit} of ${item.name} (${discardReasons[reason]})`, [event, ...pantry.discards ?? []]);
   }
@@ -125,7 +128,8 @@ function App() {
   function submitAction(event: FormEvent, item: Item) {
     event.preventDefault();
     if (!action) return;
-    const done = action.mode === 'consume' ? consume(item, action.amount) : discard(item, action.amount, action.reason);
+    const done = action.mode === 'consume' ? consume(item, action.amount)
+      : discard(item, action.amount, action.reason, action.cost);
     if (done) setAction(null);
   }
 
@@ -150,7 +154,7 @@ function App() {
         queueOrder.filter(status => queue.groups[status].length).map(status => <div key={status} className="queue-group">
           <h3><span className={`status status-${status}`}>{statusLabels[status]}</span> {queue.groups[status].length}</h3>
           <ul className="queue">{queue.groups[status].map(entry => <QueueRow key={entry.item.id} entry={entry}
-            action={action?.id === entry.item.id ? action : null} locked={locked(entry.item)} setAction={setAction}
+            action={action?.id === entry.item.id && action.where === 'queue' ? action : null} locked={locked(entry.item)} setAction={setAction}
             onSnooze={() => snooze(entry.item)} onSubmit={event => submitAction(event, entry.item)} />)}</ul>
         </div>)}
       {(queue.stable > 0 || queue.snoozed > 0) && <small>
@@ -182,7 +186,9 @@ function App() {
           <Expiry item={item} today={today} />
           {editing === item.id && <p className="editing-note">Editing. Save or cancel to consume or restore.</p>}</div>
           <strong>{item.quantity} {item.unit}</strong>
-          <div className="actions">
+          {action?.id === item.id && action.where === 'inventory' && !locked(item)
+            ? <ActionForm item={item} action={action} setAction={setAction} onSubmit={event => submitAction(event, item)} />
+            : <div className="actions">
             <form className="consume-form" onSubmit={event => { event.preventDefault(); consume(item, amounts[item.id] ?? '1'); }}>
               <label>Amount ({item.unit})
                 <input className="consume-amount" inputMode="decimal" aria-label={`Amount to consume for ${item.name}`}
@@ -200,10 +206,13 @@ function App() {
                 setEditing(null); setForm(blank);
               }
             }} aria-label={`Remove ${item.name}`}>Remove</button>
-          </div>
+            <button className="secondary" disabled={item.quantity === 0 || locked(item)} aria-label={`Discard from inventory: ${item.name}`}
+              onClick={() => setAction(openAction(item, 'discard', 'inventory'))}>Discard…</button>
+          </div>}
         </li>)}</ul>}
       <small>Enter an amount to consume in the item’s unit. Restore adds one unit.</small>
     </section>
+    <WasteSection discards={pantry.discards ?? []} />
     <section aria-labelledby="activity-heading"><h2 id="activity-heading">Activity</h2>
       {pantry.history.length ? <ul className="history">{pantry.history.map(entry => <li key={entry.id}>
         <span>{entry.text}</span><time dateTime={entry.time}>{new Date(entry.time).toLocaleString()}</time>
@@ -212,35 +221,55 @@ function App() {
   </main>;
 }
 
-type QueueAction = { id: string; mode: 'consume' | 'discard'; amount: string; reason: DiscardReason };
+// A consume or discard being entered for one item, from the queue or the inventory list.
+// Only one can be open at a time, so the form's labels stay unique on the page.
+type StockAction = {
+  id: string; where: 'queue' | 'inventory'; mode: 'consume' | 'discard';
+  amount: string; reason: DiscardReason; cost: string;
+};
 
-// One item in the action queue: consume, snooze, or discard it. Consume and Discard open a
-// small inline form for the amount (and the reason, for a discard).
-function QueueRow({ entry, action, locked, setAction, onSnooze, onSubmit }: {
-  entry: QueueEntry; action: QueueAction | null; locked: boolean;
-  setAction: (action: QueueAction | null) => void; onSnooze: () => void; onSubmit: (event: FormEvent) => void;
+const openAction = (item: Item, mode: StockAction['mode'], where: StockAction['where']): StockAction =>
+  ({ id: item.id, where, mode, amount: mode === 'discard' ? String(item.quantity) : '1', reason: 'expired', cost: '' });
+
+// Inline form for the amount, plus the reason and estimated cost for a discard.
+function ActionForm({ item, action, setAction, onSubmit }: {
+  item: Item; action: StockAction; setAction: (action: StockAction | null) => void; onSubmit: (event: FormEvent) => void;
 }) {
-  const { item, daysLeft } = entry;
-  const open = (mode: QueueAction['mode']) =>
-    setAction({ id: item.id, mode, amount: mode === 'discard' ? String(item.quantity) : '1', reason: 'expired' });
-  return <li>
-    <div><h4>{item.name}</h4><p>{item.quantity} {item.unit} · {describeDaysLeft(daysLeft)}</p></div>
-    {action && !locked ? <form className="queue-form" onSubmit={onSubmit}>
-      <label>Amount ({item.unit})
-        <input inputMode="decimal" aria-label={`Amount of ${item.name} to ${action.mode}`} value={action.amount}
-          onChange={event => setAction({ ...action, amount: event.target.value })} />
-      </label>
-      {action.mode === 'discard' && <label>Reason
+  return <form className="queue-form" onSubmit={onSubmit}>
+    <label>Amount ({item.unit})
+      <input inputMode="decimal" aria-label={`Amount of ${item.name} to ${action.mode}`} value={action.amount}
+        onChange={event => setAction({ ...action, amount: event.target.value })} />
+    </label>
+    {action.mode === 'discard' && <>
+      <label>Reason
         <select value={action.reason} onChange={event => setAction({ ...action, reason: event.target.value as DiscardReason })}>
           {Object.entries(discardReasons).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
-      </label>}
-      <button type="submit" aria-label={`Confirm ${action.mode} ${item.name}`}>{action.mode === 'consume' ? 'Consume' : 'Discard'}</button>
-      <button type="button" className="secondary" onClick={() => setAction(null)}>Cancel</button>
-    </form> : <div className="actions">
-      <button className="secondary" disabled={locked} onClick={() => open('consume')} aria-label={`Consume ${item.name} from queue`}>Consume…</button>
+      </label>
+      <label>Est. cost ($, optional)
+        <input inputMode="decimal" placeholder="0.00" value={action.cost}
+          onChange={event => setAction({ ...action, cost: event.target.value })} />
+      </label>
+    </>}
+    <button type="submit" aria-label={`Confirm ${action.mode} ${item.name}`}>{action.mode === 'consume' ? 'Consume' : 'Discard'}</button>
+    <button type="button" className="secondary" onClick={() => setAction(null)}>Cancel</button>
+  </form>;
+}
+
+// One item in the action queue: consume, snooze, or discard it.
+function QueueRow({ entry, action, locked, setAction, onSnooze, onSubmit }: {
+  entry: QueueEntry; action: StockAction | null; locked: boolean;
+  setAction: (action: StockAction | null) => void; onSnooze: () => void; onSubmit: (event: FormEvent) => void;
+}) {
+  const { item, daysLeft } = entry;
+  return <li>
+    <div><h4>{item.name}</h4><p>{item.quantity} {item.unit} · {describeDaysLeft(daysLeft)}</p></div>
+    {action && !locked ? <ActionForm item={item} action={action} setAction={setAction} onSubmit={onSubmit} /> : <div className="actions">
+      <button className="secondary" disabled={locked} onClick={() => setAction(openAction(item, 'consume', 'queue'))}
+        aria-label={`Consume ${item.name} from queue`}>Consume…</button>
       <button className="secondary" disabled={locked} onClick={onSnooze} aria-label={`Snooze ${item.name} for 1 day`}>Snooze 1 day</button>
-      <button className="secondary" disabled={locked} onClick={() => open('discard')} aria-label={`Discard ${item.name}`}>Discard…</button>
+      <button className="secondary" disabled={locked} onClick={() => setAction(openAction(item, 'discard', 'queue'))}
+        aria-label={`Discard ${item.name}`}>Discard…</button>
     </div>}
   </li>;
 }

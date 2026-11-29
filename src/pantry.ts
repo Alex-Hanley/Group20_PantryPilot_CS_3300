@@ -11,9 +11,10 @@ export const discardReasons = { expired: 'Expired', spoiled: 'Spoiled', leftover
 export type DiscardReason = keyof typeof discardReasons;
 // One discarded amount, kept as structured data (not just history text) so waste
 // analytics (MMF 5) can be calculated from it. Entries are only ever appended.
+// cost is the optional estimated value of what was thrown away, in dollars.
 export type DiscardEvent = {
   id: string; itemId: string; itemName: string; quantity: number; unit: string; category: string;
-  reason: DiscardReason; time: string;
+  reason: DiscardReason; time: string; cost?: number;
 };
 // discards is optional so pantries saved before it existed still load.
 export type Pantry = { items: Item[]; history: HistoryEntry[]; discards?: DiscardEvent[] };
@@ -35,7 +36,8 @@ const isOptionalDate = (value: unknown) => value === undefined || (typeof value 
 function isDiscardEvent(value: unknown): value is DiscardEvent {
   return isRecord(value) && ['id', 'itemId', 'itemName', 'unit', 'category', 'time'].every(key => typeof value[key] === 'string')
     && typeof value.quantity === 'number' && Number.isFinite(value.quantity) && value.quantity > 0
-    && typeof value.reason === 'string' && Object.hasOwn(discardReasons, value.reason);
+    && typeof value.reason === 'string' && Object.hasOwn(discardReasons, value.reason)
+    && (value.cost === undefined || (typeof value.cost === 'number' && Number.isFinite(value.cost) && value.cost >= 0));
 }
 
 function isHistoryEntry(value: unknown): value is HistoryEntry {
@@ -75,6 +77,18 @@ function checkAmount(raw: string, item: Pick<Item, 'name' | 'quantity' | 'unit'>
 
 export const checkConsumption = (raw: string, item: Pick<Item, 'name' | 'quantity' | 'unit'>) => checkAmount(raw, item, 'consume');
 export const checkDiscard = (raw: string, item: Pick<Item, 'name' | 'quantity' | 'unit'>) => checkAmount(raw, item, 'discard');
+
+export type CostCheck = { ok: true; cost?: number } | { ok: false; error: string };
+
+// Validate an optional estimated cost: blank means "not recorded"; otherwise a dollar
+// amount of zero or more (a leading $ is allowed), rounded to the cent.
+export function checkCost(raw: string): CostCheck {
+  const text = raw.trim().replace(/^\$/, '');
+  if (!text) return { ok: true };
+  const cost = Number(text);
+  if (!Number.isFinite(cost) || cost < 0) return { ok: false, error: 'Enter an estimated cost of zero or more, or leave it blank.' };
+  return { ok: true, cost: Math.round(cost * 100) / 100 };
+}
 
 // Day number (days since 1970-01-01) for a YYYY-MM-DD string, or NaN if it is not a real date.
 // Uses UTC so daylight-saving changes never make a day 23 or 25 hours long.
