@@ -116,3 +116,9 @@ validation, decimal remainders, failed storage writes, and invalid saved data.
 Vitest unit tests in `src/*.test.ts` cover the pure logic in `src/pantry.ts`
 (quantity rounding, saved-data validation, ID generation, and consume-amount
 checks); `npm run test:coverage` reports V8 coverage for that module.
+
+### CI reports
+
+CI builds the frontend, runs unit coverage and Chromium browser tests, and runs Maven verification with Testcontainers on Ubuntu. Pull-request runs cancel superseded runs for the same ref and time out after 20 minutes per job. Workflow permissions are read-only.
+
+Download `frontend-reports` from the Actions run for HTML/LCOV unit coverage, the Playwright HTML report, and failure traces/screenshots. Download `backend-reports` for Surefire/Failsafe results. Reports are retained for seven days, including failed runs when reports were generated. A setup failure can occur before any report exists. No coverage threshold is enforced yet; a passing run is not proof of complete coverage. Set branch protection separately to require the `frontend` and `backend` jobs and review approval.
