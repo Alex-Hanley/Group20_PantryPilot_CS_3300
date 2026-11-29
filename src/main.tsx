@@ -3,8 +3,9 @@ import { createRoot } from 'react-dom/client';
 import './style.css';
 import { addDays, buildQueue, checkConsumption, checkCost, checkDiscard, createId, daysUntil, describeDaysLeft, discardReasons,
   isCalendarDate, isPantry, localDate, queueOrder, roundQuantity, snoozeDays, statusLabels, triage,
-  type DiscardEvent, type DiscardReason, type Item, type Pantry, type QueueEntry } from './pantry';
+  type DiscardEvent, type DiscardReason, type Item, type Pantry, type QueueEntry, type WasteGoal } from './pantry';
 import { WasteSection } from './WasteSection';
+import { formatCost } from './waste';
 
 const storageKey = 'pantrypilot.inventory.v1';
 const empty: Pantry = { items: [], history: [] };
@@ -50,10 +51,11 @@ function App() {
 
   const newId = () => createId(crypto);
 
-  function commit(items: Item[], text: string, discards = pantry.discards) {
+  // Pass wasteGoal as null to remove the goal; leaving it out keeps the current one.
+  function commit(items: Item[], text: string, discards = pantry.discards, wasteGoal: WasteGoal | null | undefined = pantry.wasteGoal) {
     if (initial.error) return false;
     const next: Pantry = { items, history: [{ id: newId(), text, time: new Date().toISOString() }, ...pantry.history],
-      ...(discards && { discards }) };
+      ...(discards && { discards }), ...(wasteGoal && { wasteGoal }) };
     try {
       localStorage.setItem(storageKey, JSON.stringify(next));
       setPantry(next);
@@ -123,6 +125,11 @@ function App() {
       ...(costResult.cost !== undefined && { cost: costResult.cost }) };
     return commit(pantry.items.map(i => i.id === item.id ? { ...i, quantity } : i),
       `Discarded ${result.amount} ${item.unit} of ${item.name} (${discardReasons[reason]})`, [event, ...pantry.discards ?? []]);
+  }
+
+  function saveGoal(monthlyLimit: number | null) {
+    if (monthlyLimit === null) return commit(pantry.items, 'Removed the monthly waste goal', pantry.discards, null);
+    return commit(pantry.items, `Set the monthly waste goal to ${formatCost(monthlyLimit)}`, pantry.discards, { monthlyLimit });
   }
 
   function submitAction(event: FormEvent, item: Item) {
@@ -212,7 +219,8 @@ function App() {
         </li>)}</ul>}
       <small>Enter an amount to consume in the item’s unit. Restore adds one unit.</small>
     </section>
-    <WasteSection discards={pantry.discards ?? []} />
+    <WasteSection discards={pantry.discards ?? []} goal={pantry.wasteGoal} today={today} disabled={Boolean(initial.error)}
+      onSaveGoal={saveGoal} onError={setError} />
     <section aria-labelledby="activity-heading"><h2 id="activity-heading">Activity</h2>
       {pantry.history.length ? <ul className="history">{pantry.history.map(entry => <li key={entry.id}>
         <span>{entry.text}</span><time dateTime={entry.time}>{new Date(entry.time).toLocaleString()}</time>

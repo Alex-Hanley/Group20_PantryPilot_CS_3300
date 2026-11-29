@@ -1,7 +1,10 @@
 // White-box unit tests for the waste analytics in waste.ts.
 import { describe, expect, it } from 'vitest';
 import type { DiscardEvent } from './pantry';
-import { formatCost, matchesFilter, monthLabel, noFilter, summarizeWaste, wasteCategories } from './waste';
+import {
+  checkGoal, csvField, describeFilter, formatCost, goalProgress, matchesFilter, monthLabel, noFilter, summarizeWaste,
+  wasteCategories, wasteCsv,
+} from './waste';
 
 // Use the UTC date so results do not depend on the machine's time zone.
 const dayOf = (time: string) => time.slice(0, 10);
@@ -106,5 +109,95 @@ describe('helpers', () => {
     expect(monthLabel('2026-12')).toBe('Dec 2026');
     expect(formatCost(6.75)).toBe('$6.75');
     expect(formatCost(1234)).toBe('$1,234.00');
+  });
+});
+
+describe('checkGoal', () => {
+  it.each([['0', 0], ['25', 25], ['$12.50', 12.5], [' 9.999 ', 10]])('accepts %j as %s', (raw, limit) => {
+    expect(checkGoal(raw)).toEqual({ ok: true, limit });
+  });
+
+  it.each(['', '  ', '$', '-5', 'ten', 'Infinity'])('rejects %j', raw => {
+    expect(checkGoal(raw)).toEqual({ ok: false, error: 'Enter a monthly limit of zero dollars or more.' });
+  });
+});
+
+describe('goalProgress', () => {
+  const today = '2026-11-29';
+
+  it("totals only the current month's costs and compares with last month", () => {
+    expect(goalProgress(events, 10, today, dayOf)).toEqual({
+      month: '2026-11', spent: 3.25, limit: 10, remaining: 6.75, status: 'on-track',
+      uncosted: 1, daysLeft: 2, previousMonth: '2026-10', previousSpent: 3.5,
+    });
+  });
+
+  it('is close to the limit from 80% of it, and over only above it', () => {
+    const spend = (cost: number) => [event({ cost })];
+    expect(goalProgress(spend(7.99), 10, today, dayOf).status).toBe('on-track');
+    expect(goalProgress(spend(8), 10, today, dayOf).status).toBe('near');
+    expect(goalProgress(spend(10), 10, today, dayOf)).toMatchObject({ status: 'near', remaining: 0 });
+    expect(goalProgress(spend(10.01), 10, today, dayOf)).toMatchObject({ status: 'over', remaining: 0 });
+  });
+
+  it('treats a zero limit as a zero-waste month', () => {
+    expect(goalProgress([], 0, today, dayOf).status).toBe('on-track');
+    expect(goalProgress([event({ cost: 0 })], 0, today, dayOf).status).toBe('on-track');
+    expect(goalProgress([event({ cost: 0.01 })], 0, today, dayOf).status).toBe('over');
+  });
+
+  it('counts the days left including today, and wraps to December of last year in January', () => {
+    expect(goalProgress([], 5, '2026-11-01', dayOf).daysLeft).toBe(30);
+    expect(goalProgress([], 5, '2026-12-31', dayOf).daysLeft).toBe(1);
+    expect(goalProgress([], 5, '2028-02-01', dayOf).daysLeft).toBe(29);
+    expect(goalProgress([], 5, '2027-01-15', dayOf).previousMonth).toBe('2026-12');
+  });
+
+  it('uses the local calendar day by default', () => {
+    const local = new Date(2026, 10, 30, 23, 30).toISOString();
+    expect(goalProgress([event({ time: local, cost: 2 })], 5, '2026-11-30').spent).toBe(2);
+  });
+});
+
+describe('describeFilter', () => {
+  it('describes no filter and each kind of filter', () => {
+    expect(describeFilter(noFilter)).toBe('All dates; All categories; All reasons');
+    expect(describeFilter({ from: '2026-11-01', to: '', category: 'Dairy', reason: 'spoiled' }))
+      .toBe('2026-11-01 to any date; Dairy; Spoiled');
+    expect(describeFilter({ ...noFilter, to: '2026-11-30' })).toBe('any date to 2026-11-30; All categories; All reasons');
+  });
+});
+
+describe('csvField', () => {
+  it('leaves plain values alone and quotes commas, quotes, and line breaks', () => {
+    expect(csvField('Dairy')).toBe('Dairy');
+    expect(csvField(3)).toBe('3');
+    expect(csvField('Fruit, fresh')).toBe('"Fruit, fresh"');
+    expect(csvField('12" sub')).toBe('"12"" sub"');
+    expect(csvField('a\nb')).toBe('"a\nb"');
+  });
+
+  it.each(['=SUM(A1)', '+1', '-1', '@cmd'])('neutralizes %j so a spreadsheet will not run it', text => {
+    expect(csvField(text)).toBe(`'${text}`);
+  });
+});
+
+describe('wasteCsv', () => {
+  it('writes the filtered summary as rows of section, name, count, and cost', () => {
+    const filter = { ...noFilter, from: '2026-11-01' };
+    expect(wasteCsv(summarizeWaste(events, filter, dayOf), filter).split('\r\n')).toEqual([
+      'Section,Name,Discards,Estimated cost (USD)',
+      'Filter,2026-11-01 to any date; All categories; All reasons,,',
+      'Total,All matching discards,3,3.25',
+      'Total,Without a cost estimate,1,',
+      'Month,Nov 2026,3,3.25',
+      'Category,Bakery,1,2.00',
+      'Category,Dairy,1,1.25',
+      'Category,Uncategorized,1,0.00',
+      'Reason,Expired,1,2.00',
+      'Reason,Spoiled,1,1.25',
+      'Reason,Uneaten leftovers,1,0.00',
+      '',
+    ]);
   });
 });

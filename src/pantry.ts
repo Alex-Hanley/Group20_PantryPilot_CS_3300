@@ -16,8 +16,10 @@ export type DiscardEvent = {
   id: string; itemId: string; itemName: string; quantity: number; unit: string; category: string;
   reason: DiscardReason; time: string; cost?: number;
 };
-// discards is optional so pantries saved before it existed still load.
-export type Pantry = { items: Item[]; history: HistoryEntry[]; discards?: DiscardEvent[] };
+// A standing monthly limit, in dollars, on the estimated cost of discarded food.
+export type WasteGoal = { monthlyLimit: number };
+// discards and wasteGoal are optional so pantries saved before they existed still load.
+export type Pantry = { items: Item[]; history: HistoryEntry[]; discards?: DiscardEvent[]; wasteGoal?: WasteGoal };
 
 // Trim floating-point noise (e.g. 0.14 + 1 = 1.1400000000000001) from stored quantities.
 export const roundQuantity = (value: number) => Number(value.toPrecision(15));
@@ -48,7 +50,9 @@ function isHistoryEntry(value: unknown): value is HistoryEntry {
 export function isPantry(data: unknown): data is Pantry {
   return isRecord(data) && Array.isArray(data.items) && Array.isArray(data.history)
     && data.items.every(isItem) && data.history.every(isHistoryEntry)
-    && (data.discards === undefined || (Array.isArray(data.discards) && data.discards.every(isDiscardEvent)));
+    && (data.discards === undefined || (Array.isArray(data.discards) && data.discards.every(isDiscardEvent)))
+    && (data.wasteGoal === undefined || (isRecord(data.wasteGoal) && typeof data.wasteGoal.monthlyLimit === 'number'
+      && Number.isFinite(data.wasteGoal.monthlyLimit) && data.wasteGoal.monthlyLimit >= 0));
 }
 
 type IdSource = Pick<Crypto, 'getRandomValues'> & { randomUUID?: () => string };
