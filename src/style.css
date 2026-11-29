@@ -45,3 +45,14 @@ time { flex-shrink: 0; }
 .status-use-now { color: #7a4a00; background: #fdebc8; }
 .status-use-soon { color: #5c5a12; background: #f6f3d2; }
 .status-stable { color: #285a3e; background: #edf2e8; }
+.queue-group + .queue-group { margin-top: 16px; }
+.queue-group h3 { display: flex; gap: 8px; align-items: center; font-size: .9rem; }
+.queue { margin: 0; }
+.queue li { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; border-top: 1px solid #e1e6dd; padding: 14px 0; }
+.queue li > div:first-child { flex: 1; min-width: 150px; }
+.queue h4 { margin: 0 0 4px; font-size: .95rem; overflow-wrap: anywhere; }
+.queue p { margin: 0; font-size: .85rem; }
+.queue-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.queue-form label { flex: 0 1 140px; }
+select { width: 100%; padding: 10px 12px; border: 1px solid #a8b5aa; border-radius: 6px; background: white; color: inherit; font: inherit; }
+.queue-form button { font-size: .85rem; }

@@ -2,13 +2,15 @@
 // of each function in pantry.ts, derived from its branches.
 import { describe, expect, it } from 'vitest';
 import {
-  checkConsumption, createId, daysUntil, defaultExpiryPolicy, describeDaysLeft, isCalendarDate, isPantry, localDate,
-  roundQuantity, thresholdPolicy, triage,
+  addDays, buildQueue, checkConsumption, checkDiscard, createId, daysUntil, defaultExpiryPolicy, describeDaysLeft,
+  isCalendarDate, isPantry, isSnoozed, localDate, roundQuantity, thresholdPolicy, triage, type Item,
 } from './pantry';
 
 const rice = { name: 'Rice', quantity: 2.5, unit: 'kg' };
 const item = { id: '1', name: 'Salt', quantity: 2, unit: 'kg', category: '', location: 'Pantry' };
 const entry = { id: 'h1', text: 'Added Salt: 2 kg', time: '2026-11-22T12:00:00.000Z' };
+const discard = { id: 'd1', itemId: '1', itemName: 'Salt', quantity: 1, unit: 'kg', category: '', reason: 'spoiled',
+  time: '2026-11-22T12:00:00.000Z' };
 
 // Fake getRandomValues that fills the requested buffer with known bytes.
 const fakeBytes = (fill: (bytes: Uint8Array) => void) => ({
@@ -83,6 +85,26 @@ describe('isPantry', () => {
 
   it.each(['', '12/01/2026', '2026-02-30', 5, null])('rejects an item with expiresOn %j', expiresOn => {
     expect(isPantry({ items: [{ ...item, expiresOn }], history: [] })).toBe(false);
+  });
+
+  it('accepts a valid snooze date and rejects an impossible one', () => {
+    expect(isPantry({ items: [{ ...item, snoozedUntil: '2026-11-29' }], history: [] })).toBe(true);
+    expect(isPantry({ items: [{ ...item, snoozedUntil: '2026-11-31' }], history: [] })).toBe(false);
+  });
+
+  it('accepts a pantry with or without discard events', () => {
+    expect(isPantry({ items: [], history: [], discards: [] })).toBe(true);
+    expect(isPantry({ items: [], history: [], discards: [discard] })).toBe(true);
+  });
+
+  it.each([
+    ['a non-array discards field', {}],
+    ['an unknown reason', [{ ...discard, reason: 'forgot' }]],
+    ['an inherited reason name', [{ ...discard, reason: 'toString' }]],
+    ['a zero quantity', [{ ...discard, quantity: 0 }]],
+    ['a missing item name', [{ ...discard, itemName: undefined }]],
+  ])('rejects discards with %s', (_label, discards) => {
+    expect(isPantry({ items: [], history: [], discards })).toBe(false);
   });
 
   it('rejects a malformed history entry', () => {
@@ -170,5 +192,88 @@ describe('describeDaysLeft', () => {
     [-1, 'Expired yesterday'], [-3, 'Expired 3 days ago'],
   ])('describes %i as %j', (days, text) => {
     expect(describeDaysLeft(days)).toBe(text);
+  });
+});
+
+describe('checkDiscard', () => {
+  it('accepts up to the full amount in stock', () => {
+    expect(checkDiscard('2.5', rice)).toEqual({ ok: true, amount: 2.5, remaining: 0 });
+    expect(checkDiscard('1', rice)).toEqual({ ok: true, amount: 1, remaining: 1.5 });
+  });
+
+  it('rejects amounts that are not positive or exceed stock, in discard wording', () => {
+    expect(checkDiscard('0', rice)).toEqual({ ok: false, error: 'Enter a positive amount to discard.' });
+    expect(checkDiscard('3', rice)).toEqual({ ok: false, error: 'Cannot discard more than 2.5 kg of Rice.' });
+  });
+});
+
+describe('addDays', () => {
+  it('moves across month, year, and leap-day boundaries', () => {
+    expect(addDays('2026-11-28', 1)).toBe('2026-11-29');
+    expect(addDays('2026-11-30', 1)).toBe('2026-12-01');
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
+    expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  });
+});
+
+describe('isSnoozed', () => {
+  const today = '2026-11-28';
+  it('is snoozed only while today is before snoozedUntil', () => {
+    expect(isSnoozed({ snoozedUntil: '2026-11-29' }, today)).toBe(true);
+    expect(isSnoozed({ snoozedUntil: '2026-11-28' }, today)).toBe(false);
+    expect(isSnoozed({ snoozedUntil: '2026-11-27' }, today)).toBe(false);
+    expect(isSnoozed({}, today)).toBe(false);
+  });
+});
+
+describe('buildQueue', () => {
+  const today = '2026-11-28';
+  const make = (name: string, extra: Partial<Item> = {}): Item =>
+    ({ id: name, name, quantity: 1, unit: 'each', category: '', location: 'Fridge', ...extra });
+  const names = (entries: { item: Item }[]) => entries.map(e => e.item.name);
+
+  it('puts each dated, in-stock item in exactly one group and counts stable items', () => {
+    const { groups, stable, snoozed } = buildQueue([
+      make('Milk', { expiresOn: '2026-11-26' }), make('Bread', { expiresOn: '2026-11-28' }),
+      make('Yogurt', { expiresOn: '2026-12-02' }), make('Rice', { expiresOn: '2027-01-01' }), make('Salt'),
+    ], today);
+    expect(names(groups.expired)).toEqual(['Milk']);
+    expect(names(groups['use-now'])).toEqual(['Bread']);
+    expect(names(groups['use-soon'])).toEqual(['Yogurt']);
+    expect(stable).toBe(1);
+    expect(snoozed).toBe(0);
+    expect(groups.expired[0]).toMatchObject({ status: 'expired', daysLeft: -2 });
+  });
+
+  it('leaves out empty items and snoozed items until the snooze ends', () => {
+    const items = [
+      make('Empty', { expiresOn: '2026-11-27', quantity: 0 }),
+      make('Snoozed', { expiresOn: '2026-11-27', snoozedUntil: '2026-11-29' }),
+    ];
+    const now = buildQueue(items, today);
+    expect(names(now.groups.expired)).toEqual([]);
+    expect(now.snoozed).toBe(1);
+    const tomorrow = buildQueue(items, '2026-11-29');
+    expect(names(tomorrow.groups.expired)).toEqual(['Snoozed']);
+    expect(tomorrow.snoozed).toBe(0);
+  });
+
+  it('does not count a snoozed stable item as snoozed', () => {
+    expect(buildQueue([make('Rice', { expiresOn: '2027-01-01', snoozedUntil: '2026-11-29' })], today))
+      .toMatchObject({ stable: 1, snoozed: 0 });
+  });
+
+  it('orders each group by days left, then by name', () => {
+    const { groups } = buildQueue([
+      make('Kale', { expiresOn: '2026-11-30' }), make('Bread', { expiresOn: '2026-11-29' }),
+      make('Apples', { expiresOn: '2026-11-30' }),
+    ], today);
+    expect(names(groups['use-now'])).toEqual(['Bread', 'Apples', 'Kale']);
+  });
+
+  it('uses the given expiry policy', () => {
+    const { groups } = buildQueue([make('Bread', { expiresOn: '2026-11-29' })], today, thresholdPolicy(0, 3));
+    expect(names(groups['use-soon'])).toEqual(['Bread']);
   });
 });
