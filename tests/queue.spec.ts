@@ -137,7 +137,7 @@ test('a failed storage write keeps the discard form open and records nothing', a
   await page.getByRole('button', { name: 'Confirm discard Milk' }).click();
   await expect(page.getByRole('alert')).toContainText('Could not save changes');
   await expect(page.getByLabel('Amount of Milk to discard')).toBeVisible();
-  await expect(page.getByText(/^Discarded/)).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Activity' }).getByText(/^Discarded/)).toHaveCount(0);
 });
 
 test('queue actions are paused while the item is being edited', async ({ page }) => {

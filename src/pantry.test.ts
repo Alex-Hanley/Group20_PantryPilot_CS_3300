@@ -2,7 +2,7 @@
 // of each function in pantry.ts, derived from its branches.
 import { describe, expect, it } from 'vitest';
 import {
-  addDays, buildQueue, checkConsumption, checkDiscard, createId, daysUntil, defaultExpiryPolicy, describeDaysLeft,
+  addDays, buildQueue, checkConsumption, checkCost, checkDiscard, createId, daysUntil, defaultExpiryPolicy, describeDaysLeft,
   isCalendarDate, isPantry, isSnoozed, localDate, roundQuantity, thresholdPolicy, triage, type Item,
 } from './pantry';
 
@@ -95,6 +95,7 @@ describe('isPantry', () => {
   it('accepts a pantry with or without discard events', () => {
     expect(isPantry({ items: [], history: [], discards: [] })).toBe(true);
     expect(isPantry({ items: [], history: [], discards: [discard] })).toBe(true);
+    expect(isPantry({ items: [], history: [], discards: [{ ...discard, cost: 0 }, { ...discard, id: 'd2', cost: 4.5 }] })).toBe(true);
   });
 
   it.each([
@@ -103,6 +104,8 @@ describe('isPantry', () => {
     ['an inherited reason name', [{ ...discard, reason: 'toString' }]],
     ['a zero quantity', [{ ...discard, quantity: 0 }]],
     ['a missing item name', [{ ...discard, itemName: undefined }]],
+    ['a negative cost', [{ ...discard, cost: -1 }]],
+    ['a text cost', [{ ...discard, cost: '3' }]],
   ])('rejects discards with %s', (_label, discards) => {
     expect(isPantry({ items: [], history: [], discards })).toBe(false);
   });
@@ -275,5 +278,20 @@ describe('buildQueue', () => {
   it('uses the given expiry policy', () => {
     const { groups } = buildQueue([make('Bread', { expiresOn: '2026-11-29' })], today, thresholdPolicy(0, 3));
     expect(names(groups['use-soon'])).toEqual(['Bread']);
+  });
+});
+
+describe('checkCost', () => {
+  it('treats a blank cost as not recorded', () => {
+    expect(checkCost('')).toEqual({ ok: true });
+    expect(checkCost('  ')).toEqual({ ok: true });
+  });
+
+  it.each([['0', 0], ['3', 3], ['2.499', 2.5], ['$4.25', 4.25], [' 1.10 ', 1.1]])('accepts %j as %s', (raw, cost) => {
+    expect(checkCost(raw)).toEqual({ ok: true, cost });
+  });
+
+  it.each(['-1', 'abc', 'Infinity', '$$2'])('rejects %j', raw => {
+    expect(checkCost(raw)).toEqual({ ok: false, error: 'Enter an estimated cost of zero or more, or leave it blank.' });
   });
 });
