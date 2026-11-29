@@ -1,0 +1,16 @@
+# Local PostgreSQL for development: `docker compose up -d` from this folder.
+# Credentials are for local use only and match application.properties defaults.
+name: pantrypilot
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: pantrypilot
+      POSTGRES_USER: pantrypilot
+      POSTGRES_PASSWORD: pantrypilot
+    ports:
+      - "5432:5432"
+    volumes:
+      - pantrypilot-db:/var/lib/postgresql/data
+volumes:
+  pantrypilot-db:
