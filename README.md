@@ -110,3 +110,9 @@ For existing browser-local feature tests, the development-only
 `VITE_LOCAL_DEMO=true` mode bypasses the gate. It is disabled in production builds.
 Account browser tests use `?mode=account` and mock the API contract; they do not
 replace backend integration tests.
+
+### Shared inventory
+
+The account view loads inventory and recent activity from the backend, and sends add/edit/consume/restore/remove operations to `/api/items`. Edits include the server version. A conflict preserves the draft and requires canceling and reopening the refreshed item; it never overwrites another member's changes automatically. Refresh inventory retrieves changes from other sessions. A 401 returns the user to sign-in. There is no automatic import of browser-local records.
+
+The current backend does not expose expiry, snooze, discard, or waste-goal fields. Those existing features remain available in the development-only local demo pending their backend integration. The shared inventory screen intentionally only exposes persisted API fields. Browser integration tests mock the API contract; test against the running backend before releasing.

@@ -4,6 +4,7 @@ test('registration, household creation, session reload and logout', async ({ pag
   let user: object | null = null;
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
+    if (path === '/api/items' || path === '/api/activity') return route.fulfill({ json: [] });
     if (path.endsWith('/csrf')) {
       await page.context().addCookies([{ name: 'XSRF-TOKEN', value: 'test-csrf', url: 'http://127.0.0.1:5173' }]);
       return route.fulfill({ json: {} });
