@@ -116,3 +116,7 @@ validation, decimal remainders, failed storage writes, and invalid saved data.
 Vitest unit tests in `src/*.test.ts` cover the pure logic in `src/pantry.ts`
 (quantity rounding, saved-data validation, ID generation, and consume-amount
 checks); `npm run test:coverage` reports V8 coverage for that module.
+
+### Deployment
+
+See [Cloud Run deployment](deploy/README.md) for the combined frontend/backend image, private Cloud SQL networking, Secret Manager configuration, deployment checks, and current session-storage limitations. Run `docker build -t pantrypilot .` from the repository root. Cloud resources must be provisioned separately; the deployment is not run by CI.
