@@ -16,6 +16,31 @@ npm run dev
 
 Open the local URL printed by Vite.
 
+## Backend (in progress)
+
+The Spring Boot API lives in `backend/`. It does not serve app data yet: the
+frontend still saves to browser storage. Running it needs Java 21+ and Docker.
+Maven is not needed, because the included wrapper (`./mvnw`) downloads it.
+
+```sh
+cd backend
+docker compose up -d     # local PostgreSQL 17 on port 5432
+./mvnw spring-boot:run   # API on http://localhost:8080
+```
+
+Check `http://localhost:8080/api/health`: it reports `UP` for the app and the
+database. While `npm run dev` is running, the Vite dev server forwards `/api`
+requests to the backend, so `http://localhost:5173/api/health` works too.
+
+`./mvnw spring-boot:test-run` starts the API against a temporary database
+instead, with no `docker compose` needed.
+
+Backend tests (`./mvnw verify`) start their own PostgreSQL with
+Testcontainers, so Docker must be running.
+
+Architecture: a layered Spring Boot monolith (controller → service → repository
+→ PostgreSQL, with Flyway migrations in `backend/src/main/resources/db/migration`).
+
 ## Pantry inventory starter (MMF 1)
 
 - Add and edit items with quantity, unit, category, and storage location.
