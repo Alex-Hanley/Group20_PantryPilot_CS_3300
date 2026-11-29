@@ -116,3 +116,7 @@ validation, decimal remainders, failed storage writes, and invalid saved data.
 Vitest unit tests in `src/*.test.ts` cover the pure logic in `src/pantry.ts`
 (quantity rounding, saved-data validation, ID generation, and consume-amount
 checks); `npm run test:coverage` reports V8 coverage for that module.
+
+### API contract
+
+See [API usage and examples](docs/API.md) and the importable [OpenAPI contract](docs/openapi.json) for implemented routes, cookie/CSRF authentication, quantity rules, conflict handling, and explicitly unsupported features.
