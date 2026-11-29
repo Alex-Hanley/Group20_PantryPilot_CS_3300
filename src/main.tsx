@@ -1,3 +1,4 @@
+import { AccountGate } from './AccountGate';
 import { useEffect, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
@@ -292,4 +293,6 @@ function Expiry({ item, today }: { item: Item; today: string }) {
   </p>;
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+const localDemo = import.meta.env.DEV && import.meta.env.VITE_LOCAL_DEMO === 'true'
+  && new URLSearchParams(location.search).get('mode') !== 'account';
+createRoot(document.getElementById('root')!).render(localDemo ? <App /> : <AccountGate><App /></AccountGate>);

@@ -84,3 +84,6 @@ select { width: 100%; padding: 10px 12px; border: 1px solid #a8b5aa; border-radi
 .goal-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .goal-form .empty { flex-basis: 100%; }
 .goal-form label { flex: 0 1 180px; }
+.account-bar { max-width: 1100px; margin: auto; padding: 20px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.account-bar span { flex: 1; }
+.account-error { max-width: 1052px; margin: 16px auto; }

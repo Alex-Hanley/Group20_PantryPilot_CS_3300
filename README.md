@@ -96,3 +96,17 @@ Vitest unit tests in `src/*.test.ts` cover the pure logic in `src/pantry.ts` and
 (quantity rounding, saved-data validation, ID generation, consume-amount
 checks, expiry date math and triage, snoozing, discard and cost validation, queue grouping, waste filtering and totals, goal progress,
 and CSV export); `npm run test:coverage` reports V8 coverage for those modules.
+
+## Accounts
+
+The normal app connects to the session-cookie API from backend PR #16. Run that
+backend on port 8080 and Vite on port 5173; `/api` is proxied to the backend.
+Register or sign in, then create a household if you do not have one. Signing out
+unmounts the pantry. Cookies are sent only to the same origin, and mutations
+obtain a fresh CSRF cookie before sending the matching header.
+
+This change adds the account gate; inventory storage is connected separately.
+For existing browser-local feature tests, the development-only
+`VITE_LOCAL_DEMO=true` mode bypasses the gate. It is disabled in production builds.
+Account browser tests use `?mode=account` and mock the API contract; they do not
+replace backend integration tests.
