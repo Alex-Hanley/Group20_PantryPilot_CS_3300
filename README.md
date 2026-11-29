@@ -18,8 +18,9 @@ Open the local URL printed by Vite.
 
 ## Backend (in progress)
 
-The Spring Boot API lives in `backend/`. It does not serve app data yet: the
-frontend still saves to browser storage. Running it needs Java 21+ and Docker.
+The Spring Boot API lives in `backend/`. It has accounts, households, and the
+shared inventory, but the frontend does not use it yet: the app still saves to
+browser storage until the frontend switch-over. Running it needs Java 21+ and Docker.
 Maven is not needed, because the included wrapper (`./mvnw`) downloads it.
 
 ```sh
@@ -40,6 +41,43 @@ Testcontainers, so Docker must be running.
 
 Architecture: a layered Spring Boot monolith (controller → service → repository
 → PostgreSQL, with Flyway migrations in `backend/src/main/resources/db/migration`).
+
+### API
+
+All endpoints are under `/api` and use JSON. Errors are problem-details objects
+whose `detail` is a message to show the user; invalid fields are listed in `errors`.
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/auth/csrf` | Sets the `XSRF-TOKEN` cookie (call once at startup) |
+| `POST /api/auth/register` | Create an account and log in |
+| `POST /api/auth/login` · `POST /api/auth/logout` | Log in or out |
+| `GET /api/auth/me` | The logged-in user and their household (or `null`) |
+| `POST /api/households` · `GET /api/households/current` | Create a household (you become its owner) · see it and its members |
+| `GET /api/items?query=` | The household's items, optionally filtered by name, category, or location |
+| `POST /api/items` | Add an item |
+| `PUT /api/items/{id}` | Edit an item; send `{"item": {...}, "version": n}` with the version you loaded |
+| `POST /api/items/{id}/consume` · `/restore` | Change stock by `{"amount": n}` |
+| `DELETE /api/items/{id}` | Remove an item |
+| `GET /api/activity?limit=50` | Household history, newest first |
+
+How it fits together:
+
+- **Login** uses a server-side session (an HttpOnly `JSESSIONID` cookie). Every
+  `POST`, `PUT`, and `DELETE` must send the `XSRF-TOKEN` cookie's value in an
+  `X-XSRF-TOKEN` header, or it is rejected with 403.
+- **Household scoping:** every inventory request acts on the caller's own
+  household, looked up from their membership. Another household's item ids
+  return 404.
+- **Concurrent edits:** items carry a `version`. An edit based on an older
+  version returns 409 instead of overwriting someone else's change.
+- **Quantities** are exact decimals (up to 6 decimal places), so the frontend's
+  floating-point rounding issue (D-4) does not occur on the server.
+- **Activity history (Observer pattern):** the inventory service publishes an
+  `InventoryChangedEvent` for every change, and `ActivityLogListener` records it
+  in the same database transaction. The inventory code does not depend on the
+  activity code, so future listeners (for example waste analytics) can subscribe
+  without changing it.
 
 ## Pantry inventory starter (MMF 1)
 
