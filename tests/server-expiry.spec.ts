@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
+const noWaste = { recorded: 0, count: 0, cost: 0, uncosted: 0, byMonth: [], byCategory: [], byReason: [], events: [], categories: [] };
+
 type Item = { id: string; name: string; quantity: number; unit: string; category: string; location: string;
   bestBy: string | null; snoozedUntil: string | null; version: number };
 
@@ -15,6 +17,7 @@ async function mockBackend(page: Page, items: Item[]) {
     }
     if (path.endsWith('/me')) return route.fulfill({ json: { id: 'u', displayName: 'Sam', household: { id: 'h', name: 'Home' } } });
     if (path === '/api/activity') return route.fulfill({ json: [] });
+    if (path === '/api/waste/summary') return route.fulfill({ json: noWaste });
     if (request.method() === 'GET') return route.fulfill({ json: items });
     const body = request.postDataJSON();
     requests.push({ method: request.method(), path, body });

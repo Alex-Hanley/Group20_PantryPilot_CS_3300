@@ -3,6 +3,7 @@ import { api, ApiError, errorMessage } from './api';
 import { addDays, buildQueue, checkConsumption, checkCost, checkDiscard, daysUntil, describeDaysLeft, discardReasons,
   isCalendarDate, localDate, queueOrder, snoozeDays, statusLabels, triage, type DiscardReason, type QueueEntry } from './pantry';
 import { toPantryItem, type ServerItem } from './serverItems';
+import { ServerWaste } from './ServerWaste';
 
 type Fields = { name: string; quantity: number; unit: string; category: string; location: string; bestBy: string };
 type Item = ServerItem;
@@ -30,6 +31,8 @@ export function ServerPantry() {
   const [query, setQuery] = useState('');
   const [action, setAction] = useState<StockAction | null>(null);
   const [today, setToday] = useState(() => localDate(new Date()));
+  // Bumped after every refresh, so the waste summary reloads after a change.
+  const [revision, setRevision] = useState(0);
 
   // Re-check the date every minute so statuses and snoozes roll over at midnight
   // without a reload. Setting the same string again does not re-render.
@@ -40,7 +43,7 @@ export function ServerPantry() {
 
   async function refresh() {
     const [nextItems, nextActivity] = await Promise.all([api<Item[]>('/items'), api<Activity[]>('/activity')]);
-    setItems(nextItems); setActivity(nextActivity);
+    setItems(nextItems); setActivity(nextActivity); setRevision(current => current + 1);
   }
   useEffect(() => {
     let active = true;
@@ -162,6 +165,7 @@ export function ServerPantry() {
       </li>)}</ul>
       {!busy && items.length === 0 && <p>Your pantry is empty. Add your first item above.</p>}
     </section>
+    <ServerWaste revision={revision} />
     <section><h2>Recent activity</h2><ul className="history">{activity.map(event => <li key={event.id}><span>{event.actorName && `${event.actorName}: `}{event.message}</span><time dateTime={event.time}>{new Date(event.time).toLocaleString()}</time></li>)}</ul></section>
   </main>;
 }
