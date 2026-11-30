@@ -1,6 +1,7 @@
 package edu.gatech.cs3300.pantrypilot.inventory;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 import edu.gatech.cs3300.pantrypilot.common.ApiException;
 
@@ -10,6 +11,7 @@ public final class StockRules {
 
 	static final int MAX_DECIMALS = 6;
 	static final int MAX_WHOLE_DIGITS = 12;
+	static final BigDecimal MAX_COST = new BigDecimal("99999999.99");
 
 	private StockRules() {
 	}
@@ -23,14 +25,39 @@ public final class StockRules {
 	}
 
 	public static BigDecimal consume(BigDecimal stock, BigDecimal amount, String name, String unit) {
+		return take(stock, amount, name, unit, "consume");
+	}
+
+	// Throwing food away takes it out of stock with the same rules as eating it.
+	public static BigDecimal discard(BigDecimal stock, BigDecimal amount, String name, String unit) {
+		return take(stock, amount, name, unit, "discard");
+	}
+
+	private static BigDecimal take(BigDecimal stock, BigDecimal amount, String name, String unit, String verb) {
 		if (amount == null || amount.signum() <= 0) {
-			throw ApiException.badRequest("Enter a positive amount to consume.");
+			throw ApiException.badRequest("Enter a positive amount to %s.".formatted(verb));
 		}
 		checkSize(amount);
 		if (amount.compareTo(stock) > 0) {
-			throw ApiException.badRequest("Cannot consume more than %s %s of %s.".formatted(format(stock), unit, name));
+			throw ApiException.badRequest("Cannot %s more than %s %s of %s.".formatted(verb, format(stock), unit, name));
 		}
 		return normalize(stock.subtract(amount));
+	}
+
+	// An optional estimated cost in dollars: null stays null ("not recorded", not $0);
+	// otherwise zero or more, rounded to the cent. Matches checkCost in src/pantry.ts.
+	public static BigDecimal checkCost(BigDecimal cost) {
+		if (cost == null) {
+			return null;
+		}
+		if (cost.signum() < 0) {
+			throw ApiException.badRequest("Enter an estimated cost of zero or more, or leave it blank.");
+		}
+		BigDecimal cents = cost.setScale(2, RoundingMode.HALF_UP);
+		if (cents.compareTo(MAX_COST) > 0) {
+			throw ApiException.badRequest("That cost is too large.");
+		}
+		return cents;
 	}
 
 	public static BigDecimal restore(BigDecimal stock, BigDecimal amount) {

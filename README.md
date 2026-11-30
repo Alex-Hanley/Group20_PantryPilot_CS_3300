@@ -58,6 +58,7 @@ whose `detail` is a message to show the user; invalid fields are listed in `erro
 | `POST /api/items` | Add an item; `bestBy` is an optional `YYYY-MM-DD` date |
 | `PUT /api/items/{id}` | Edit an item; send `{"item": {...}, "version": n}` with the version you loaded |
 | `POST /api/items/{id}/consume` · `/restore` | Change stock by `{"amount": n}` |
+| `POST /api/items/{id}/discard` | Throw food away: `{"amount": n, "reason": "expired", "cost": 2.5}`; reason is `expired`, `spoiled`, `leftovers`, or `other`, and `cost` (dollars) is optional |
 | `POST /api/items/{id}/snooze` | Hide a dated item from the action queue until `{"until": "YYYY-MM-DD"}` |
 | `DELETE /api/items/{id}` | Remove an item |
 | `GET /api/activity?limit=50` | Household history, newest first |
@@ -179,7 +180,7 @@ replace backend integration tests.
 
 The account view loads inventory and recent activity from the backend, and sends add/edit/consume/restore/remove operations to `/api/items`. Edits include the server version. A conflict preserves the draft and requires canceling and reopening the refreshed item; it never overwrites another member's changes automatically. Refresh inventory retrieves changes from other sessions. A 401 returns the user to sign-in. There is no automatic import of browser-local records.
 
-The current backend does not expose discard or waste-goal fields yet. Those existing features remain available in the development-only local demo pending their backend integration. The shared inventory screen intentionally only exposes persisted API fields. Browser integration tests mock the API contract; test against the running backend before releasing.
+The current backend does not expose waste analytics or waste goals yet. Those existing features remain available in the development-only local demo pending their backend integration. The shared inventory screen intentionally only exposes persisted API fields. Browser integration tests mock the API contract; test against the running backend before releasing.
 
 ## Shopping lists (MMF 4)
 
@@ -202,3 +203,16 @@ only stores calendar dates, with no time zone. Snooze sends tomorrow's local dat
 because only the browser knows the user's time zone. Changing an item's best-by
 date clears its snooze; other edits keep it. Snoozing is recorded in the activity
 history and, like any change, bumps the item's version.
+
+### Shared discards
+
+Discarding from the queue or the inventory sends the amount, a reason, and an
+optional estimated cost to `POST /api/items/{id}/discard`. In one transaction the
+server takes the amount out of stock (with the same rules and messages as consume),
+adds an activity entry such as "Discarded 1 gal of Milk (Spoiled)", and stores a
+structured row in `discard_events` (migration `V3`) with the item's name, unit, and
+category copied as they were, so the record survives later edits or removal of the
+item. A blank cost is stored as null ("not recorded"), not $0; costs are rounded to
+the cent. The structured row is written by `DiscardRecorder`, which listens for the
+inventory's `ItemDiscardedEvent` (the same Observer pattern as the activity log), so
+the inventory code does not depend on the waste code.

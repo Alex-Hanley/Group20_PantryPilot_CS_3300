@@ -57,6 +57,11 @@ public class ItemController {
 	public record AmountRequest(@NotNull BigDecimal amount) {
 	}
 
+	// reason is expired, spoiled, leftovers, or other. cost is the optional estimated value in
+	// dollars; leave it out (or null) when it is not known.
+	public record DiscardRequest(@NotNull BigDecimal amount, String reason, BigDecimal cost) {
+	}
+
 	// until is the YYYY-MM-DD date the item comes back to the action queue.
 	public record SnoozeRequest(String until) {
 	}
@@ -106,6 +111,11 @@ public class ItemController {
 	@PostMapping("/{id}/restore")
 	ItemResponse restore(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id, @Valid @RequestBody AmountRequest body) {
 		return ItemResponse.of(inventory.restore(user.id(), id, body.amount()));
+	}
+
+	@PostMapping("/{id}/discard")
+	ItemResponse discard(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id, @Valid @RequestBody DiscardRequest body) {
+		return ItemResponse.of(inventory.discard(user.id(), id, body.amount(), body.reason(), body.cost()));
 	}
 
 	@PostMapping("/{id}/snooze")

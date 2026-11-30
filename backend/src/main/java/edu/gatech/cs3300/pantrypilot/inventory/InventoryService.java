@@ -103,6 +103,23 @@ public class InventoryService {
 		return item;
 	}
 
+	// Throws food away: takes the amount out of stock, records it in the activity history,
+	// and publishes an ItemDiscardedEvent with the structured facts for waste analytics.
+	// Everything runs in this one transaction, so a discard is saved completely or not at all.
+	public Item discard(UUID userId, UUID itemId, BigDecimal amount, String reasonCode, BigDecimal cost) {
+		Item item = find(userId, itemId);
+		DiscardReason reason = DiscardReason.fromCode(reasonCode);
+		BigDecimal cents = StockRules.checkCost(cost);
+		item.setQuantity(StockRules.discard(item.getQuantity(), amount, item.getName(), item.getUnit()));
+		items.saveAndFlush(item);
+		BigDecimal discarded = new BigDecimal(StockRules.format(amount));
+		publish(userId, item, InventoryAction.DISCARDED, "Discarded %s %s of %s (%s)".formatted(StockRules.format(amount),
+			item.getUnit(), item.getName(), reason.label()));
+		events.publishEvent(new ItemDiscardedEvent(item.getHouseholdId(), userId, item.getId(), item.getName(), discarded,
+			item.getUnit(), item.getCategory(), reason, cents));
+		return item;
+	}
+
 	public void remove(UUID userId, UUID itemId) {
 		Item item = find(userId, itemId);
 		items.delete(item);
