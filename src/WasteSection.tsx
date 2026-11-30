@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { discardReasons, type DiscardEvent, type DiscardReason, type WasteGoal } from './pantry';
 import {
   categoryLabel, checkGoal, formatCost, goalProgress, monthLabel, noFilter, summarizeWaste, wasteCategories, wasteCsv,
-  type WasteFilter, type WasteRow,
+  type WasteFilter, type WasteRow, type WasteSummary,
 } from './waste';
 
 type Props = {
@@ -15,20 +15,33 @@ type Props = {
 export function WasteSection({ discards, goal, today, disabled, onSaveGoal, onError }: Props) {
   const [filter, setFilter] = useState<WasteFilter>(noFilter);
   const summary = summarizeWaste(discards, filter);
-  const filtered = Object.values(filter).some(Boolean);
-  const set = (change: Partial<WasteFilter>) => setFilter(current => ({ ...current, ...change }));
 
   return <section aria-labelledby="waste-heading">
     <h2 id="waste-heading">Waste</h2>
     <GoalPanel discards={discards} goal={goal} today={today} disabled={disabled} onSaveGoal={onSaveGoal} onError={onError} />
-    {discards.length === 0 ? <p className="empty">Discarded food will appear here. Use Discard in the queue or inventory to record it.</p> : <>
+    {discards.length === 0 ? <p className="empty">Discarded food will appear here. Use Discard in the queue or inventory to record it.</p>
+      : <WasteReport summary={summary} categories={wasteCategories(discards)} filter={filter} setFilter={setFilter}
+        onExport={() => download(`pantrypilot-waste-${today}.csv`, wasteCsv(summary, filter))} />}
+  </section>;
+}
+
+// The filters, totals, breakdowns, and list of matching discards for one summary. Used by
+// the local demo (summary calculated in the browser) and the account pantry (summary from
+// the server), so both show waste the same way.
+export function WasteReport({ summary, categories, filter, setFilter, onExport }: {
+  summary: WasteSummary; categories: string[]; filter: WasteFilter;
+  setFilter: (update: (current: WasteFilter) => WasteFilter) => void; onExport?: () => void;
+}) {
+  const filtered = Object.values(filter).some(Boolean);
+  const set = (change: Partial<WasteFilter>) => setFilter(current => ({ ...current, ...change }));
+  return <>
       <div className="waste-filters" role="group" aria-label="Waste filters">
         <label>From<input type="date" value={filter.from} onChange={event => set({ from: event.target.value })} /></label>
         <label>To<input type="date" value={filter.to} onChange={event => set({ to: event.target.value })} /></label>
         <label>Category
           <select value={filter.category} onChange={event => set({ category: event.target.value })}>
             <option value="">All categories</option>
-            {wasteCategories(discards).map(category => <option key={category}>{category}</option>)}
+            {categories.map(category => <option key={category}>{category}</option>)}
           </select>
         </label>
         <label>Reason
@@ -37,9 +50,8 @@ export function WasteSection({ discards, goal, today, disabled, onSaveGoal, onEr
             {Object.entries(discardReasons).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <button type="button" className="secondary" disabled={!filtered} onClick={() => setFilter(noFilter)}>Clear filters</button>
-        <button type="button" className="secondary" disabled={summary.count === 0}
-          onClick={() => download(`pantrypilot-waste-${today}.csv`, wasteCsv(summary, filter))}>Export CSV</button>
+        <button type="button" className="secondary" disabled={!filtered} onClick={() => setFilter(() => noFilter)}>Clear filters</button>
+        {onExport && <button type="button" className="secondary" disabled={summary.count === 0} onClick={onExport}>Export CSV</button>}
       </div>
       {filter.from && filter.to && filter.from > filter.to && <p className="hint">The From date is after the To date.</p>}
       <p className="waste-total" aria-live="polite">
@@ -64,8 +76,7 @@ export function WasteSection({ discards, goal, today, disabled, onSaveGoal, onEr
           </tr>)}</tbody>
         </table></div>
       </>}
-    </>}
-  </section>;
+  </>;
 }
 
 function Breakdown({ title, rows }: { title: string; rows: WasteRow[] }) {
@@ -78,7 +89,7 @@ function Breakdown({ title, rows }: { title: string; rows: WasteRow[] }) {
 }
 
 // Save text as a file in the browser. The byte-order mark lets Excel read the CSV as UTF-8.
-function download(filename: string, text: string) {
+export function download(filename: string, text: string) {
   const url = URL.createObjectURL(new Blob(['\ufeff', text], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;

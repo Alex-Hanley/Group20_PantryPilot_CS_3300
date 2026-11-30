@@ -62,6 +62,7 @@ whose `detail` is a message to show the user; invalid fields are listed in `erro
 | `POST /api/items/{id}/snooze` | Hide a dated item from the action queue until `{"until": "YYYY-MM-DD"}` |
 | `DELETE /api/items/{id}` | Remove an item |
 | `GET /api/activity?limit=50` | Household history, newest first |
+| `GET /api/waste/summary?from=&to=&category=&reason=&zone=` | Waste totals, breakdowns by month, category, and reason, and the matching discards; dates are inclusive `YYYY-MM-DD` in the IANA time zone `zone` (default UTC) |
 
 How it fits together:
 
@@ -180,7 +181,7 @@ replace backend integration tests.
 
 The account view loads inventory and recent activity from the backend, and sends add/edit/consume/restore/remove operations to `/api/items`. Edits include the server version. A conflict preserves the draft and requires canceling and reopening the refreshed item; it never overwrites another member's changes automatically. Refresh inventory retrieves changes from other sessions. A 401 returns the user to sign-in. There is no automatic import of browser-local records.
 
-The current backend does not expose waste analytics or waste goals yet. Those existing features remain available in the development-only local demo pending their backend integration. The shared inventory screen intentionally only exposes persisted API fields. Browser integration tests mock the API contract; test against the running backend before releasing.
+The current backend does not expose waste goals yet. Those existing features remain available in the development-only local demo pending their backend integration. The shared inventory screen intentionally only exposes persisted API fields. Browser integration tests mock the API contract; test against the running backend before releasing.
 
 ## Shopping lists (MMF 4)
 
@@ -216,3 +217,15 @@ item. A blank cost is stored as null ("not recorded"), not $0; costs are rounded
 the cent. The structured row is written by `DiscardRecorder`, which listens for the
 inventory's `ItemDiscardedEvent` (the same Observer pattern as the activity log), so
 the inventory code does not depend on the waste code.
+
+### Shared waste analytics
+
+The account pantry's Waste section shows the summary from `GET /api/waste/summary`,
+so every household member sees the same totals. The server calculates it from the
+discard records only (`WasteSummary`, with the same rules as `summarizeWaste` in
+`src/waste.ts`): filters by an inclusive date range, category, and reason; totals the
+estimated cost and counts discards without one; and breaks the results down by month,
+category, and reason, most costly first. The browser sends its time zone, so a discard
+made at 11 p.m. on Nov 30 in New York counts on Nov 30 even though it is Dec 1 in UTC.
+The filters, totals, and tables are the same `WasteReport` component the local demo
+uses. The summary reloads after every inventory change.
