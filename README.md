@@ -202,4 +202,6 @@ pantry has a Shopping list section for those lines, including conversion problem
 items added by hand. `POST /api/shopping-lists/{id}/purchase` adds the checked lines to
 the pantry in one transaction. The same submission id does not add the stock again. A
 different id after a purchase is 409. A failure before the submission is stored rolls the
-stock back.
+stock back. `ShoppingReconciliationApiTests` covers a gram shortage against a kilogram need,
+a pantry unit that cannot be converted, a repeated purchase, a purchase that rolls back,
+and stock that is past its best-by date.
