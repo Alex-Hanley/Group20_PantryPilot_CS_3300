@@ -29,11 +29,14 @@ public class HouseholdInviteService {
 
 	private final HouseholdInviteRepository invites;
 	private final HouseholdMemberRepository members;
+	private final HouseholdRepository households;
 	private final SecureRandom random;
 
-	public HouseholdInviteService(HouseholdInviteRepository invites, HouseholdMemberRepository members) {
+	public HouseholdInviteService(HouseholdInviteRepository invites, HouseholdMemberRepository members,
+			HouseholdRepository households) {
 		this.invites = invites;
 		this.members = members;
+		this.households = households;
 		this.random = new SecureRandom();
 	}
 
@@ -80,6 +83,18 @@ public class HouseholdInviteService {
 		return invites.findByCodeHash(hash(code.trim()))
 			.filter(invite -> invite.isUsableAt(Instant.now()))
 			.orElseThrow(() -> ApiException.notFound("This invite code is invalid, expired, or revoked."));
+	}
+
+	@Transactional
+	public HouseholdService.HouseholdSummary redeem(UUID userId, String code) {
+		if (members.findByUserId(userId).isPresent()) {
+			throw ApiException.conflict("You already belong to a household. Leave your current household before joining another.");
+		}
+		HouseholdInvite invite = findUsable(code);
+		Household household = households.findById(invite.getHouseholdId())
+			.orElseThrow(() -> ApiException.notFound("The household for this invite no longer exists."));
+		members.save(new HouseholdMember(invite.getHouseholdId(), userId, HouseholdRole.MEMBER));
+		return new HouseholdService.HouseholdSummary(household.getId(), household.getName(), HouseholdRole.MEMBER);
 	}
 
 	private HouseholdMember requireOwner(UUID userId) {
