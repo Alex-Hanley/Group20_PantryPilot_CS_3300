@@ -244,3 +244,7 @@ and removing the goal are recorded in the activity history ("Set the monthly was
 goal to $25.00"). A limit of $0 is a real goal: a zero-waste month. Export CSV
 downloads the summary currently on screen, which comes from the server, using the
 same `wasteCsv` format as the local demo.
+
+### App Engine CI/CD
+
+The workflow follows LocalLens's App Engine deployment approach: frontend and backend checks run first, then successful pushes to `main` deploy the combined application through a self-hosted runner's gcloud login. See [App Engine setup](docs/APP_ENGINE.md) for the required runner, GCP variables, database credentials, and verification steps. The default service name is `pantrypilot`; the project must be configured explicitly.
