@@ -187,7 +187,7 @@ The current backend does not expose expiry, snooze, discard, or waste-goal field
 ## Shopping lists (MMF 4)
 
 A household shopping list is stored in PostgreSQL (`shopping_lists` and `shopping_lines`,
-migration `V2`). Each line has an ingredient name, an exact quantity, and a unit. Lines
+migration `V5`). Each line has an ingredient name, an exact quantity, and a unit. Lines
 copied from a meal plan use the units in
 [the meal-plan contract](docs/meal-plan-contract.md). A line the household adds by hand
 may use any unit. The contract is accepted: reconciliation will copy
