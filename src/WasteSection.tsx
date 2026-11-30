@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { discardReasons, type DiscardEvent, type DiscardReason, type WasteGoal } from './pantry';
 import {
   categoryLabel, checkGoal, formatCost, goalProgress, monthLabel, noFilter, summarizeWaste, wasteCategories, wasteCsv,
-  type WasteFilter, type WasteRow, type WasteSummary,
+  type GoalProgress, type WasteFilter, type WasteRow, type WasteSummary,
 } from './waste';
 
 type Props = {
@@ -18,7 +18,8 @@ export function WasteSection({ discards, goal, today, disabled, onSaveGoal, onEr
 
   return <section aria-labelledby="waste-heading">
     <h2 id="waste-heading">Waste</h2>
-    <GoalPanel discards={discards} goal={goal} today={today} disabled={disabled} onSaveGoal={onSaveGoal} onError={onError} />
+    <GoalPanel limit={goal?.monthlyLimit} progress={goal && goalProgress(discards, goal.monthlyLimit, today)} disabled={disabled}
+      onSaveGoal={onSaveGoal} onError={onError} />
     {discards.length === 0 ? <p className="empty">Discarded food will appear here. Use Discard in the queue or inventory to record it.</p>
       : <WasteReport summary={summary} categories={wasteCategories(discards)} filter={filter} setFilter={setFilter}
         onExport={() => download(`pantrypilot-waste-${today}.csv`, wasteCsv(summary, filter))} />}
@@ -101,18 +102,23 @@ export function download(filename: string, text: string) {
 const statusText = { 'on-track': 'On track', 'near': 'Close to the limit', 'over': 'Over the goal' };
 
 // Set, change, or remove the monthly limit, and show this month's progress against it.
-function GoalPanel({ discards, goal, today, disabled, onSaveGoal, onError }: Props) {
+// limit is undefined when there is no goal (0 is a real goal: a zero-waste month).
+// progress comes from the browser in the local demo and from the server in the account pantry.
+export function GoalPanel({ limit, progress, disabled, onSaveGoal, onError }: {
+  limit: number | undefined; progress: GoalProgress | undefined; disabled: boolean;
+  onSaveGoal: (monthlyLimit: number | null) => boolean | Promise<boolean>; onError: (message: string) => void;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
+  const goal = limit !== undefined;
   const editing = draft !== null || !goal;
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
     const result = checkGoal(draft ?? '');
     if (!result.ok) return onError(result.error);
-    if (onSaveGoal(result.limit)) setDraft(null);
+    if (await onSaveGoal(result.limit)) setDraft(null);
   }
 
-  const progress = goal && goalProgress(discards, goal.monthlyLimit, today);
   return <div className="goal" role="group" aria-labelledby="goal-heading">
     <h3 id="goal-heading">Monthly goal</h3>
     {progress && <>
@@ -129,7 +135,7 @@ function GoalPanel({ discards, goal, today, disabled, onSaveGoal, onError }: Pro
         {progress.uncosted > 0 && ` · ${progress.uncosted} ${progress.uncosted === 1 ? 'discard' : 'discards'} this month without a cost estimate ${progress.uncosted === 1 ? 'is' : 'are'} not counted`}
       </small>
     </>}
-    {editing ? <form className="goal-form" onSubmit={submit}>
+    {editing ? <form className="goal-form" onSubmit={event => void submit(event)}>
       {!goal && <p className="empty">Set a limit on the estimated cost of food thrown away each month.</p>}
       <label>Monthly limit ($)
         <input inputMode="decimal" placeholder="25.00" value={draft ?? ''} disabled={disabled}
@@ -138,9 +144,9 @@ function GoalPanel({ discards, goal, today, disabled, onSaveGoal, onError }: Pro
       <button type="submit" disabled={disabled}>{goal ? 'Save goal' : 'Set goal'}</button>
       {goal && <button type="button" className="secondary" onClick={() => setDraft(null)}>Cancel</button>}
     </form> : <div className="actions">
-      <button type="button" className="secondary" disabled={disabled} onClick={() => setDraft(String(goal.monthlyLimit))}>Change goal</button>
+      <button type="button" className="secondary" disabled={disabled} onClick={() => setDraft(String(limit))}>Change goal</button>
       <button type="button" className="secondary" disabled={disabled}
-        onClick={() => window.confirm('Remove the monthly waste goal?') && onSaveGoal(null)}>Remove goal</button>
+        onClick={() => { if (window.confirm('Remove the monthly waste goal?')) void onSaveGoal(null); }}>Remove goal</button>
     </div>}
   </div>;
 }

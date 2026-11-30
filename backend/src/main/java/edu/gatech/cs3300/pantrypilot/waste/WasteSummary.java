@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Month;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
@@ -50,7 +51,16 @@ public final class WasteSummary {
 			List<Row> byCategory, List<Row> byReason, List<Entry> events, List<String> categories) {
 	}
 
+	// Progress toward the monthly goal for the month containing today. status is on-track,
+	// near (at least 80% of a limit above zero), or over. daysLeft counts today.
+	public record GoalProgress(String month, BigDecimal spent, BigDecimal limit, BigDecimal remaining, String status,
+			long uncosted, int daysLeft, String previousMonth, BigDecimal previousSpent) {
+	}
+
 	static final String UNCATEGORIZED = "Uncategorized";
+
+	// Share of the limit at which progress turns from "on track" to "close to the limit".
+	static final BigDecimal WARNING_SHARE = new BigDecimal("0.8");
 
 	private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2);
 
@@ -110,6 +120,22 @@ public final class WasteSummary {
 
 		return new Result(all.size(), matching.size(), totalCost(matching), uncosted, List.copyOf(byMonth),
 			List.copyOf(byCategory), List.copyOf(byReason), events, categories);
+	}
+
+	// The rules match goalProgress in src/waste.ts. Filters never apply to the goal.
+	public static GoalProgress goalProgress(List<Discard> all, BigDecimal limit, LocalDate today, ZoneId zone) {
+		YearMonth month = YearMonth.from(today);
+		YearMonth previous = month.minusMonths(1);
+		List<Discard> thisMonth = all.stream().filter(d -> YearMonth.from(localDay(d, zone)).equals(month)).toList();
+		List<Discard> lastMonth = all.stream().filter(d -> YearMonth.from(localDay(d, zone)).equals(previous)).toList();
+		BigDecimal spent = totalCost(thisMonth);
+		BigDecimal remaining = limit.subtract(spent).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+		String status = spent.compareTo(limit) > 0 ? "over"
+			: limit.signum() > 0 && spent.compareTo(limit.multiply(WARNING_SHARE)) >= 0 ? "near"
+			: "on-track";
+		return new GoalProgress(month.toString(), spent, limit, remaining, status,
+			thisMonth.stream().filter(d -> d.getCost() == null).count(),
+			month.lengthOfMonth() - today.getDayOfMonth() + 1, previous.toString(), totalCost(lastMonth));
 	}
 
 	private static String reasonLabel(String code) {

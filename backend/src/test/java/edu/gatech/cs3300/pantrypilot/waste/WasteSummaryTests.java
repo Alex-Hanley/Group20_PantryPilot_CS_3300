@@ -10,10 +10,13 @@ import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import edu.gatech.cs3300.pantrypilot.inventory.DiscardReason;
 import edu.gatech.cs3300.pantrypilot.inventory.ItemDiscardedEvent;
 import edu.gatech.cs3300.pantrypilot.waste.WasteSummary.Filter;
+import edu.gatech.cs3300.pantrypilot.waste.WasteSummary.GoalProgress;
 import edu.gatech.cs3300.pantrypilot.waste.WasteSummary.Result;
 import edu.gatech.cs3300.pantrypilot.waste.WasteSummary.Row;
 
@@ -131,6 +134,49 @@ class WasteSummaryTests {
 		assertThat(WasteSummary.categoryLabel("")).isEqualTo("Uncategorized");
 		assertThat(WasteSummary.categoryLabel("  ")).isEqualTo("Uncategorized");
 		assertThat(WasteSummary.categoryLabel("Dairy")).isEqualTo("Dairy");
+	}
+
+	@Test
+	void goalProgressCountsThisMonthInTheViewersTimeZone() {
+		// Today is Nov 30 in New York: Milk (Nov 30 in New York) counts, Soup (December) does not.
+		GoalProgress progress = WasteSummary.goalProgress(all, new BigDecimal("10.00"), LocalDate.of(2026, 11, 30), NEW_YORK);
+		assertThat(progress.month()).isEqualTo("2026-11");
+		assertThat(progress.spent()).isEqualByComparingTo("6.50");
+		assertThat(progress.remaining()).isEqualByComparingTo("3.50");
+		assertThat(progress.status()).isEqualTo("on-track");
+		assertThat(progress.uncosted()).isEqualTo(1);
+		assertThat(progress.daysLeft()).isEqualTo(1);
+		assertThat(progress.previousMonth()).isEqualTo("2026-10");
+		assertThat(progress.previousSpent()).isEqualByComparingTo("0");
+
+		GoalProgress december = WasteSummary.goalProgress(all, new BigDecimal("10.00"), LocalDate.of(2026, 12, 1), NEW_YORK);
+		assertThat(december.spent()).isEqualByComparingTo("1.25");
+		assertThat(december.previousSpent()).isEqualByComparingTo("6.50");
+		assertThat(december.daysLeft()).isEqualTo(31);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "10.00, on-track", "8.13, on-track", "8.12, near", "6.50, near", "6.49, over", "0, over" })
+	void goalStatusTurnsNearAt80PercentAndOverAboveTheLimit(String limit, String status) {
+		// Spent in November (New York) is $6.50.
+		assertThat(WasteSummary.goalProgress(all, new BigDecimal(limit), LocalDate.of(2026, 11, 15), NEW_YORK).status())
+			.isEqualTo(status);
+	}
+
+	@Test
+	void aZeroLimitWithNothingSpentIsOnTrackAndRemainingNeverGoesNegative() {
+		GoalProgress empty = WasteSummary.goalProgress(List.of(), BigDecimal.ZERO, LocalDate.of(2026, 2, 10), UTC);
+		assertThat(empty.status()).isEqualTo("on-track");
+		assertThat(empty.daysLeft()).isEqualTo(19);
+		assertThat(WasteSummary.goalProgress(all, new BigDecimal("1.00"), LocalDate.of(2026, 11, 15), NEW_YORK).remaining())
+			.isEqualByComparingTo("0");
+	}
+
+	@Test
+	void januaryComparesWithDecemberOfTheYearBefore() {
+		GoalProgress january = WasteSummary.goalProgress(all, BigDecimal.TEN, LocalDate.of(2027, 1, 5), NEW_YORK);
+		assertThat(january.previousMonth()).isEqualTo("2026-12");
+		assertThat(january.previousSpent()).isEqualByComparingTo("1.25");
 	}
 
 }
