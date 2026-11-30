@@ -4,7 +4,7 @@ This is the data shape that AI meal planning (MMF 3) produces and that shopping-
 reconciliation (MMF 4) consumes. The Java models are in
 `backend/src/main/java/edu/gatech/cs3300/pantrypilot/mealplan/`.
 
-**Status: proposed.** It becomes the agreed contract once the MMF 4 owner approves this PR.
+**Status: accepted by MMF 4.** Shopping-list reconciliation uses this shape.
 
 ## Request: `MealPlanRequest`
 
@@ -60,7 +60,7 @@ entries are dropped, and repeated entries are removed regardless of case.
 ## Ingredient lines (`RecipeIngredient`): what MMF 4 can rely on
 
 For an **approved** plan, every ingredient line has the following properties. The checks are
-`MealPlanValidator` in the follow-up PR.
+`MealPlanValidator`.
 
 - `name` is not blank. The AI is asked for a generic, singular, lowercase food name
   (`"chicken thigh"`), but matching against pantry item names still has to be done loosely.
@@ -74,12 +74,19 @@ For an **approved** plan, every ingredient line has the following properties. Th
 `MealPlan.ingredients()` returns every line in day and meal order. Repeated ingredients are
 not merged, because merging (and unit conversion) is reconciliation's job.
 
-Only plans with status `APPROVED` may be reconciled. The service method for reading an
-approved plan comes with the draft/approval PR.
+Only plans with status `APPROVED` may be reconciled. Until meal plans are stored, the
+shopping API accepts a meal-plan body and runs `MealPlanValidator` on it. When an approved
+plan can be loaded by id, that controller is the only place that switches.
 
-## Open questions for MMF 4
+## Decisions for MMF 4
 
-1. Is the closed unit list above enough? Adding units later is cheap, but every addition
-   needs a conversion rule (or an explicit "unsupported" flag) in reconciliation.
-2. Should reconciliation read the plan through `MealPlan.ingredients()` (current proposal) or
-   from its own table of ingredient rows copied at approval time?
+1. The closed unit list above is enough. A pantry unit outside that list, or a mass unit
+   paired with a volume unit, is flagged unsupported instead of guessed.
+2. Reconciliation reads the plan through `MealPlan.ingredients()` and copies those lines
+   onto the household shopping list (`shopping_lines`, source `plan`). Merging and
+   conversion happen on the shopping list, not in the meal plan.
+3. Matching a recipe name to a pantry name is trim, lowercase, and collapsed whitespace.
+   `Chicken Thigh` matches `chicken thigh`. Names are not fuzzy-matched.
+4. A copied plan line stores a positive exact quantity and one of the units above. A hand-added
+   line (source `extra`) may use a free-text unit. `conversion_issue` is null when the unit
+   is settled.

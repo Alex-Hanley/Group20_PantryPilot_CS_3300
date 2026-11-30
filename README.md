@@ -179,3 +179,15 @@ replace backend integration tests.
 The account view loads inventory and recent activity from the backend, and sends add/edit/consume/restore/remove operations to `/api/items`. Edits include the server version. A conflict preserves the draft and requires canceling and reopening the refreshed item; it never overwrites another member's changes automatically. Refresh inventory retrieves changes from other sessions. A 401 returns the user to sign-in. There is no automatic import of browser-local records.
 
 The current backend does not expose expiry, snooze, discard, or waste-goal fields. Those existing features remain available in the development-only local demo pending their backend integration. The shared inventory screen intentionally only exposes persisted API fields. Browser integration tests mock the API contract; test against the running backend before releasing.
+
+## Shopping lists (MMF 4)
+
+A household shopping list is stored in PostgreSQL (`shopping_lists` and `shopping_lines`,
+migration `V5`). Each line has an ingredient name, an exact quantity, and a unit. Lines
+copied from a meal plan use the units in
+[the meal-plan contract](docs/meal-plan-contract.md). A line the household adds by hand
+may use any unit. The contract is accepted: reconciliation will copy
+`MealPlan.ingredients()` onto the list, and a pantry unit it cannot convert is stored on
+the line as `conversion_issue` rather than guessed. Creating a list from a plan, the
+shopping screen, and applying a purchase are separate follow-up changes. There is no
+shopping HTTP route yet.
