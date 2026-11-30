@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, errorMessage } from './api';
 import { noFilter, wasteCsv, type GoalProgress, type WasteFilter } from './waste';
+import { download, GoalPanel, WasteReport } from './WasteSection';
 import { toWasteSummary, viewerZone, wasteQuery, type ServerWasteSummary } from './serverWasteData';
 
 // GET/PUT /api/waste/goal: both are null when the household has no goal.
