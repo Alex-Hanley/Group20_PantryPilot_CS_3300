@@ -57,6 +57,14 @@ whose `detail` is a message to show the user; invalid fields are listed in `erro
 | `POST /api/households/join` | Redeem a valid invite code and join its household as a member |
 | `DELETE /api/households/current/members/{userId}` | Owner removes another member |
 | `POST /api/households/current/members/transfer-ownership` | Owner transfers ownership to an existing member |
+| `GET /api/comments?resourceType=MEAL_PLAN&resourceId={uuid}` · `POST /api/comments` | List or add household comments for a meal plan or shopping list resource |
+| `DELETE /api/comments/{id}` | Comment author removes their own comment |
+
+The frontend exposes the reusable `CommentThread` component for persisted meal-plan
+and shopping-list resource IDs. It loads comments household-scoped, trims and
+validates new comments, shows the author and timestamp, and only renders the remove
+control for the current author. Meal-plan and shopping-list screens can mount it
+once their resource views provide their stable UUIDs.
 | `POST /api/households/current/invites` · `GET /api/households/current/invites` | Owners create one-time-display, time-limited invite codes and view active invite metadata |
 | `DELETE /api/households/current/invites/{id}` | Owner revokes an active invite code |
 | `GET /api/items?query=` | The household's items, optionally filtered by name, category, or location |
