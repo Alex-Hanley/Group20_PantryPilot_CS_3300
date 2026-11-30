@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, errorMessage } from './api';
 import { noFilter, type WasteFilter } from './waste';
 import { WasteReport } from './WasteSection';
-import { toWasteSummary, viewerZone, wasteQuery, type ServerWasteSummary } from './serverWaste';
+import { toWasteSummary, viewerZone, wasteQuery, type ServerWasteSummary } from './serverWasteData';
 
 // The household's waste, summarized by the server. revision changes after every inventory
 // change, so a new discard shows up here without a reload.

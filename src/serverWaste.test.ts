@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { noFilter, wasteCsv } from './waste';
-import { toWasteSummary, wasteQuery, type ServerWasteSummary } from './serverWaste';
+import { toWasteSummary, wasteQuery, type ServerWasteSummary } from './serverWasteData';
 
 const server: ServerWasteSummary = {
   recorded: 3, count: 2, cost: 4, uncosted: 1,
