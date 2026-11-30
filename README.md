@@ -54,6 +54,8 @@ whose `detail` is a message to show the user; invalid fields are listed in `erro
 | `POST /api/auth/login` · `POST /api/auth/logout` | Log in or out |
 | `GET /api/auth/me` | The logged-in user and their household (or `null`) |
 | `POST /api/households` · `GET /api/households/current` | Create a household (you become its owner) · see it and its members |
+| `POST /api/households/current/invites` · `GET /api/households/current/invites` | Owners create one-time-display, time-limited invite codes and view active invite metadata |
+| `DELETE /api/households/current/invites/{id}` | Owner revokes an active invite code |
 | `GET /api/items?query=` | The household's items, optionally filtered by name, category, or location |
 | `POST /api/items` | Add an item |
 | `PUT /api/items/{id}` | Edit an item; send `{"item": {...}, "version": n}` with the version you loaded |
@@ -71,6 +73,10 @@ How it fits together:
   return 404.
 - **Concurrent edits:** items carry a `version`. An edit based on an older
   version returns 409 instead of overwriting someone else's change.
+- **Invite codes:** owner-created household invites expire after 72 hours by
+  default (up to 168 hours), can be revoked, and are stored as SHA-256 digests.
+  The raw code is returned only in the creation response; it is not included in
+  the active-invite list and cannot be recovered from the database.
 - **Quantities** are exact decimals (up to 6 decimal places), so the frontend's
   floating-point rounding issue (D-4) does not occur on the server.
 - **Activity history (Observer pattern):** the inventory service publishes an
