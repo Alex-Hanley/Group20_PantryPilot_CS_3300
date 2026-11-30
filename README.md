@@ -55,9 +55,10 @@ whose `detail` is a message to show the user; invalid fields are listed in `erro
 | `GET /api/auth/me` | The logged-in user and their household (or `null`) |
 | `POST /api/households` · `GET /api/households/current` | Create a household (you become its owner) · see it and its members |
 | `GET /api/items?query=` | The household's items, optionally filtered by name, category, or location |
-| `POST /api/items` | Add an item |
+| `POST /api/items` | Add an item; `bestBy` is an optional `YYYY-MM-DD` date |
 | `PUT /api/items/{id}` | Edit an item; send `{"item": {...}, "version": n}` with the version you loaded |
 | `POST /api/items/{id}/consume` · `/restore` | Change stock by `{"amount": n}` |
+| `POST /api/items/{id}/snooze` | Hide a dated item from the action queue until `{"until": "YYYY-MM-DD"}` |
 | `DELETE /api/items/{id}` | Remove an item |
 | `GET /api/activity?limit=50` | Household history, newest first |
 
@@ -178,7 +179,7 @@ replace backend integration tests.
 
 The account view loads inventory and recent activity from the backend, and sends add/edit/consume/restore/remove operations to `/api/items`. Edits include the server version. A conflict preserves the draft and requires canceling and reopening the refreshed item; it never overwrites another member's changes automatically. Refresh inventory retrieves changes from other sessions. A 401 returns the user to sign-in. There is no automatic import of browser-local records.
 
-The current backend does not expose expiry, snooze, discard, or waste-goal fields. Those existing features remain available in the development-only local demo pending their backend integration. The shared inventory screen intentionally only exposes persisted API fields. Browser integration tests mock the API contract; test against the running backend before releasing.
+The current backend does not expose discard or waste-goal fields yet. Those existing features remain available in the development-only local demo pending their backend integration. The shared inventory screen intentionally only exposes persisted API fields. Browser integration tests mock the API contract; test against the running backend before releasing.
 
 ## Shopping lists (MMF 4)
 
@@ -191,3 +192,13 @@ may use any unit. The contract is accepted: reconciliation will copy
 the line as `conversion_issue` rather than guessed. Creating a list from a plan, the
 shopping screen, and applying a purchase are separate follow-up changes. There is no
 shopping HTTP route yet.
+### Shared expiry triage
+
+Best-by dates and snoozes are stored on each item (`best_by` and `snoozed_until`,
+migration `V6`), so the whole household sees the same action queue. Statuses are
+still worked out in the browser from the viewer's local date with the same expiry
+policy as the local demo (`triage` and `buildQueue` in `src/pantry.ts`); the server
+only stores calendar dates, with no time zone. Snooze sends tomorrow's local date,
+because only the browser knows the user's time zone. Changing an item's best-by
+date clears its snooze; other edits keep it. Snoozing is recorded in the activity
+history and, like any change, bumps the item's version.

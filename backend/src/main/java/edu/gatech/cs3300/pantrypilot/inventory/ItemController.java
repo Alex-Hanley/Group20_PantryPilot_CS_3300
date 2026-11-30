@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import edu.gatech.cs3300.pantrypilot.auth.CurrentUser;
+import edu.gatech.cs3300.pantrypilot.common.Dates;
 import edu.gatech.cs3300.pantrypilot.inventory.InventoryService.ItemFields;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -38,10 +39,13 @@ public class ItemController {
 		@Digits(integer = 12, fraction = 6, message = "must have at most 12 whole digits and 6 decimal places") BigDecimal quantity,
 		@NotBlank @Size(max = 30) String unit,
 		@Size(max = 50) String category,
-		@NotBlank @Size(max = 50) String location) {
+		@NotBlank @Size(max = 50) String location,
+		// Optional YYYY-MM-DD; blank or missing means undated.
+		String bestBy) {
 
 		ItemFields fields() {
-			return new ItemFields(name, quantity, unit, category, location);
+			return new ItemFields(name, quantity, unit, category, location,
+				Dates.optional(bestBy, "Enter a valid best-by date (YYYY-MM-DD), or leave it blank."));
 		}
 	}
 
@@ -53,12 +57,22 @@ public class ItemController {
 	public record AmountRequest(@NotNull BigDecimal amount) {
 	}
 
+	// until is the YYYY-MM-DD date the item comes back to the action queue.
+	public record SnoozeRequest(String until) {
+	}
+
+	// bestBy and snoozedUntil are YYYY-MM-DD dates, or null.
 	public record ItemResponse(UUID id, String name, BigDecimal quantity, String unit, String category, String location,
-			Long version, Instant updatedAt) {
+			String bestBy, String snoozedUntil, Long version, Instant updatedAt) {
 
 		static ItemResponse of(Item item) {
 			return new ItemResponse(item.getId(), item.getName(), item.getQuantity().stripTrailingZeros(), item.getUnit(),
-				item.getCategory(), item.getLocation(), item.getVersion(), item.getUpdatedAt());
+				item.getCategory(), item.getLocation(), text(item.getBestBy()), text(item.getSnoozedUntil()),
+				item.getVersion(), item.getUpdatedAt());
+		}
+
+		private static String text(Object date) {
+			return date == null ? null : date.toString();
 		}
 	}
 
@@ -92,6 +106,12 @@ public class ItemController {
 	@PostMapping("/{id}/restore")
 	ItemResponse restore(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id, @Valid @RequestBody AmountRequest body) {
 		return ItemResponse.of(inventory.restore(user.id(), id, body.amount()));
+	}
+
+	@PostMapping("/{id}/snooze")
+	ItemResponse snooze(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id, @RequestBody SnoozeRequest body) {
+		return ItemResponse.of(inventory.snooze(user.id(), id,
+			Dates.required(body.until(), "Enter the date to snooze until (YYYY-MM-DD).")));
 	}
 
 	@DeleteMapping("/{id}")
