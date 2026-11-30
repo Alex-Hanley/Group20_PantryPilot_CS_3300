@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, errorMessage } from './api';
-import { addDays, buildQueue, checkConsumption, daysUntil, describeDaysLeft, isCalendarDate, localDate, queueOrder,
-  snoozeDays, statusLabels, triage, type QueueEntry } from './pantry';
+import { addDays, buildQueue, checkConsumption, checkCost, checkDiscard, daysUntil, describeDaysLeft, discardReasons,
+  isCalendarDate, localDate, queueOrder, snoozeDays, statusLabels, triage, type DiscardReason, type QueueEntry } from './pantry';
 import { toPantryItem, type ServerItem } from './serverItems';
 
 type Fields = { name: string; quantity: number; unit: string; category: string; location: string; bestBy: string };
@@ -9,8 +9,15 @@ type Item = ServerItem;
 type Activity = { id: string; message: string; actorName: string | null; time: string };
 const empty: Fields = { name: '', quantity: 0, unit: '', category: '', location: '', bestBy: '' };
 
-// A consume being entered for one item in the action queue. Only one can be open at a time.
-type StockAction = { id: string; mode: 'consume'; amount: string };
+// A consume or discard being entered for one item, from the queue or the inventory list.
+// Only one can be open at a time, so the form's labels stay unique on the page.
+type StockAction = {
+  id: string; where: 'queue' | 'inventory'; mode: 'consume' | 'discard';
+  amount: string; reason: DiscardReason; cost: string;
+};
+
+const openAction = (item: { id: string; quantity: number }, mode: StockAction['mode'], where: StockAction['where']): StockAction =>
+  ({ id: item.id, where, mode, amount: mode === 'discard' ? String(item.quantity) : '1', reason: 'expired', cost: '' });
 
 export function ServerPantry() {
   const [items, setItems] = useState<Item[]>([]);
@@ -77,9 +84,19 @@ export function ServerPantry() {
   async function submitAction(event: FormEvent, item: Item) {
     event.preventDefault();
     if (!action) return;
-    const result = checkConsumption(action.amount, item);
+    if (action.mode === 'consume') {
+      const result = checkConsumption(action.amount, item);
+      if (!result.ok) { setError(result.error); return; }
+      if (await mutate(`/items/${item.id}/consume`, 'POST', { amount: result.amount })) setAction(null);
+      return;
+    }
+    const result = checkDiscard(action.amount, item);
+    const cost = checkCost(action.cost);
     if (!result.ok) { setError(result.error); return; }
-    if (await mutate(`/items/${item.id}/consume`, 'POST', { amount: result.amount })) setAction(null);
+    if (!cost.ok) { setError(cost.error); return; }
+    // A blank cost is left out, so the server records it as "not recorded" rather than $0.
+    if (await mutate(`/items/${item.id}/discard`, 'POST',
+      { amount: result.amount, reason: action.reason, ...(cost.cost !== undefined && { cost: cost.cost }) })) setAction(null);
   }
   async function snooze(item: Item) {
     if (await mutate(`/items/${item.id}/snooze`, 'POST', { until: addDays(today, snoozeDays) }) && action?.id === item.id) setAction(null);
@@ -99,7 +116,7 @@ export function ServerPantry() {
         queueOrder.filter(status => queue.groups[status].length).map(status => <div key={status} className="queue-group">
           <h3><span className={`status status-${status}`}>{statusLabels[status]}</span> {queue.groups[status].length}</h3>
           <ul className="queue">{queue.groups[status].map(entry => <QueueRow key={entry.item.id} entry={entry}
-            action={action?.id === entry.item.id ? action : null} locked={locked} setAction={setAction}
+            action={action?.id === entry.item.id && action.where === 'queue' ? action : null} locked={locked} setAction={setAction}
             onSnooze={() => void snooze(byId.get(entry.item.id)!)}
             onSubmit={event => void submitAction(event, byId.get(entry.item.id)!)} />)}</ul>
         </div>)}
@@ -129,7 +146,9 @@ export function ServerPantry() {
       <ul className="inventory">{items.filter(item => [item.name, item.category, item.location].some(value => value.toLowerCase().includes(query.toLowerCase()))).map(item => <li key={item.id}>
         <div><h3>{item.name}</h3><p>{item.quantity} {item.unit} · {item.location}{item.category && ` · ${item.category}`}</p>
           <Expiry item={item} today={today} /></div>
-        <div className="actions">
+        {action?.id === item.id && action.where === 'inventory'
+          ? <ActionForm item={item} action={action} setAction={setAction} onSubmit={event => void submitAction(event, item)} />
+          : <div className="actions">
           <button disabled={locked} className="secondary" onClick={() => { setAction(null); setEditing(item); setDraft({ name: item.name, quantity: item.quantity, unit: item.unit, category: item.category, location: item.location, bestBy: item.bestBy ?? '' }); }}>Edit</button>
           <form className="consume-form" onSubmit={event => { event.preventDefault(); const amount = Number(new FormData(event.currentTarget).get('amount')); void mutate(`/items/${item.id}/consume`, 'POST', { amount }); }}>
             <label>Consume amount<input name="amount" aria-label={`Consume amount for ${item.name}`} type="number" min="0.000001" max={item.quantity} step="0.000001" defaultValue="1" required disabled={locked} /></label>
@@ -137,7 +156,9 @@ export function ServerPantry() {
           </form>
           <button disabled={locked} className="secondary" onClick={() => mutate(`/items/${item.id}/restore`, 'POST', { amount: 1 })}>Restore 1</button>
           <button disabled={locked} className="secondary" onClick={() => { if (window.confirm(`Remove ${item.name}?`)) void mutate(`/items/${item.id}`, 'DELETE'); }}>Remove</button>
-        </div>
+          <button disabled={locked || item.quantity === 0} className="secondary" aria-label={`Discard from inventory: ${item.name}`}
+            onClick={() => setAction(openAction(item, 'discard', 'inventory'))}>Discard…</button>
+        </div>}
       </li>)}</ul>
       {!busy && items.length === 0 && <p>Your pantry is empty. Add your first item above.</p>}
     </section>
@@ -145,7 +166,7 @@ export function ServerPantry() {
   </main>;
 }
 
-// Inline form for the amount to consume from the queue.
+// Inline form for the amount, plus the reason and estimated cost for a discard.
 function ActionForm({ item, action, setAction, onSubmit }: {
   item: { name: string; unit: string }; action: StockAction; setAction: (action: StockAction | null) => void; onSubmit: (event: FormEvent) => void;
 }) {
@@ -154,12 +175,23 @@ function ActionForm({ item, action, setAction, onSubmit }: {
       <input inputMode="decimal" aria-label={`Amount of ${item.name} to ${action.mode}`} value={action.amount}
         onChange={event => setAction({ ...action, amount: event.target.value })} />
     </label>
-    <button type="submit" aria-label={`Confirm ${action.mode} ${item.name}`}>Consume</button>
+    {action.mode === 'discard' && <>
+      <label>Reason
+        <select value={action.reason} onChange={event => setAction({ ...action, reason: event.target.value as DiscardReason })}>
+          {Object.entries(discardReasons).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
+      <label>Est. cost ($, optional)
+        <input inputMode="decimal" placeholder="0.00" value={action.cost}
+          onChange={event => setAction({ ...action, cost: event.target.value })} />
+      </label>
+    </>}
+    <button type="submit" aria-label={`Confirm ${action.mode} ${item.name}`}>{action.mode === 'consume' ? 'Consume' : 'Discard'}</button>
     <button type="button" className="secondary" onClick={() => setAction(null)}>Cancel</button>
   </form>;
 }
 
-// One item in the action queue: consume or snooze it.
+// One item in the action queue: consume, snooze, or discard it.
 function QueueRow({ entry, action, locked, setAction, onSnooze, onSubmit }: {
   entry: QueueEntry; action: StockAction | null; locked: boolean;
   setAction: (action: StockAction | null) => void; onSnooze: () => void; onSubmit: (event: FormEvent) => void;
@@ -168,9 +200,11 @@ function QueueRow({ entry, action, locked, setAction, onSnooze, onSubmit }: {
   return <li>
     <div><h4>{item.name}</h4><p>{item.quantity} {item.unit} · {describeDaysLeft(daysLeft)}</p></div>
     {action ? <ActionForm item={item} action={action} setAction={setAction} onSubmit={onSubmit} /> : <div className="actions">
-      <button className="secondary" disabled={locked} onClick={() => setAction({ id: item.id, mode: 'consume', amount: '1' })}
+      <button className="secondary" disabled={locked} onClick={() => setAction(openAction(item, 'consume', 'queue'))}
         aria-label={`Consume ${item.name} from queue`}>Consume…</button>
       <button className="secondary" disabled={locked} onClick={onSnooze} aria-label={`Snooze ${item.name} for 1 day`}>Snooze 1 day</button>
+      <button className="secondary" disabled={locked} onClick={() => setAction(openAction(item, 'discard', 'queue'))}
+        aria-label={`Discard ${item.name}`}>Discard…</button>
     </div>}
   </li>;
 }
