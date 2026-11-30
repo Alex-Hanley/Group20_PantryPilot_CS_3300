@@ -4,7 +4,10 @@ test('a user can join a household with an invite code', async ({ page }) => {
   let user = { id: 'u1', email: 'guest@example.com', displayName: 'Guest', household: null as null | { id: string; name: string; role: 'OWNER' | 'MEMBER' } };
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
-    if (path.endsWith('/csrf')) return route.fulfill({ json: {} });
+    if (path.endsWith('/csrf')) {
+      await page.context().addCookies([{ name: 'XSRF-TOKEN', value: 'test-csrf', url: 'http://127.0.0.1:5173' }]);
+      return route.fulfill({ json: {} });
+    }
     if (route.request().method() !== 'GET') expect(route.request().headers()['x-xsrf-token']).toBeTruthy();
     if (path === '/api/auth/me') return route.fulfill({ json: user });
     if (path === '/api/households/join') {

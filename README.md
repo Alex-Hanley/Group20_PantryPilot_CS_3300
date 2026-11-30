@@ -272,3 +272,7 @@ same `wasteCsv` format as the local demo.
 ### App Engine CI/CD
 
 The workflow follows LocalLens's App Engine deployment approach: frontend and backend checks run first, then successful pushes to `main` deploy the combined application through a self-hosted runner's gcloud login. See [App Engine setup](docs/APP_ENGINE.md) for the required runner, GCP variables, database credentials, and verification steps. The default service name is `pantrypilot`; the project must be configured explicitly.
+
+## Meal planning UI (MMF 3)
+
+The signed-in app now includes a Meal plans section. Users can enter five-day planning constraints, review generated proposals and validation failures, save valid proposals as household drafts, approve a draft explicitly, discard drafts with confirmation, and reload saved plans. Only approved plans are described as ready for shopping reconciliation.
