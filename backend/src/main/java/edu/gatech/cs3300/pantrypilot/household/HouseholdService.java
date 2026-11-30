@@ -70,8 +70,34 @@ public class HouseholdService {
 		return members.findByUserId(userId).map(HouseholdMember::getHouseholdId).orElseThrow(HouseholdService::noHousehold);
 	}
 
+	@Transactional
+	public void removeMember(UUID ownerId, UUID memberId) {
+		HouseholdMember owner = requireOwner(ownerId);
+		if (ownerId.equals(memberId)) throw ApiException.badRequest("The owner cannot remove themself. Transfer ownership first.");
+		HouseholdMember target = members.findByHouseholdIdAndUserId(owner.getHouseholdId(), memberId)
+			.orElseThrow(() -> ApiException.notFound("Member not found in this household."));
+		members.delete(target);
+	}
+
+	@Transactional
+	public HouseholdSummary transferOwnership(UUID ownerId, UUID memberId) {
+		HouseholdMember owner = requireOwner(ownerId);
+		if (ownerId.equals(memberId)) throw ApiException.badRequest("You are already the owner.");
+		HouseholdMember target = members.findByHouseholdIdAndUserId(owner.getHouseholdId(), memberId)
+			.orElseThrow(() -> ApiException.notFound("Member not found in this household."));
+		owner.setRole(HouseholdRole.MEMBER);
+		target.setRole(HouseholdRole.OWNER);
+		Household household = households.findById(owner.getHouseholdId()).orElseThrow();
+		return new HouseholdSummary(household.getId(), household.getName(), HouseholdRole.MEMBER);
+	}
+
 	private static ApiException noHousehold() {
 		return ApiException.forbidden("Create a household before using the pantry.");
+	}
+
+	private HouseholdMember requireOwner(UUID userId) {
+		return members.findByUserId(userId).filter(member -> member.getRole() == HouseholdRole.OWNER)
+			.orElseThrow(() -> ApiException.forbidden("Only the household owner can manage members."));
 	}
 
 	// Display names by user id, for showing who did what.

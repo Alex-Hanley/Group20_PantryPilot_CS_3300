@@ -55,6 +55,8 @@ whose `detail` is a message to show the user; invalid fields are listed in `erro
 | `GET /api/auth/me` | The logged-in user and their household (or `null`) |
 | `POST /api/households` · `GET /api/households/current` | Create a household (you become its owner) · see it and its members |
 | `POST /api/households/join` | Redeem a valid invite code and join its household as a member |
+| `DELETE /api/households/current/members/{userId}` | Owner removes another member |
+| `POST /api/households/current/members/transfer-ownership` | Owner transfers ownership to an existing member |
 | `POST /api/households/current/invites` · `GET /api/households/current/invites` | Owners create one-time-display, time-limited invite codes and view active invite metadata |
 | `DELETE /api/households/current/invites/{id}` | Owner revokes an active invite code |
 | `GET /api/items?query=` | The household's items, optionally filtered by name, category, or location |
