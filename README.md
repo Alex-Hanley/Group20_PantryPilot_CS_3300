@@ -117,6 +117,9 @@ Vitest unit tests in `src/*.test.ts` cover the pure logic in `src/pantry.ts`
 (quantity rounding, saved-data validation, ID generation, and consume-amount
 checks); `npm run test:coverage` reports V8 coverage for that module.
 
+### API contract
+
+See [API usage and examples](docs/API.md) and the importable [OpenAPI contract](docs/openapi.json) for implemented routes, cookie/CSRF authentication, quantity rules, conflict handling, and explicitly unsupported features.
 ### CI reports
 
 CI builds the frontend, runs unit coverage and Chromium browser tests, and runs Maven verification with Testcontainers on Ubuntu. Pull-request runs cancel superseded runs for the same ref and time out after 20 minutes per job. Workflow permissions are read-only.
