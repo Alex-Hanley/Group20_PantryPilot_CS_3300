@@ -192,4 +192,5 @@ the line as `conversion_issue` rather than guessed. Creating a list from a plan,
 shopping screen, and applying a purchase are separate follow-up changes. There is no
 shopping HTTP route yet. Missing ingredients are calculated by comparing the plan with
 usable pantry stock: same-unit quantities are subtracted, a best-by date before today is
-ignored, and a different unit is flagged instead of guessed.
+ignored, and a different unit is converted when it is mass-to-mass or volume-to-volume.
+Mass against volume, and any pantry unit outside the meal-plan list, is flagged for the household to resolve.

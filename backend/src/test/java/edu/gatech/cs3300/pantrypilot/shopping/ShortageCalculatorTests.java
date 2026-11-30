@@ -54,14 +54,23 @@ class ShortageCalculatorTests {
 	}
 
 	@Test
-	void aDifferentUnitIsLeftUnresolved() {
+	void gramsOfRiceCoverPartOfAKilogram() {
 		List<Shortage> missing = ShortageCalculator.missing(
 			List.of(new RecipeIngredient("rice", BigDecimal.ONE, "kg")),
 			List.of(new Stock("rice", new BigDecimal("500"), "g", null)), TODAY);
 
+		assertThat(missing).containsExactly(new Shortage("rice", new BigDecimal("0.5"), "kg", null));
+	}
+
+	@Test
+	void anUnsupportedPantryUnitIsFlagged() {
+		List<Shortage> missing = ShortageCalculator.missing(
+			List.of(new RecipeIngredient("cilantro", BigDecimal.ONE, "cup")),
+			List.of(new Stock("cilantro", new BigDecimal("2"), "bunch", null)), TODAY);
+
 		assertThat(missing).singleElement().satisfies(line -> {
 			assertThat(line.quantity()).isEqualByComparingTo("1");
-			assertThat(line.conversionIssue()).isEqualTo("Cannot convert g to kg.");
+			assertThat(line.conversionIssue()).isEqualTo("Cannot convert bunch to cup.");
 		});
 	}
 
