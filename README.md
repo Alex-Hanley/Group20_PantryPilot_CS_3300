@@ -60,6 +60,9 @@ whose `detail` is a message to show the user; invalid fields are listed in `erro
 | `POST /api/items/{id}/consume` · `/restore` | Change stock by `{"amount": n}` |
 | `DELETE /api/items/{id}` | Remove an item |
 | `GET /api/activity?limit=50` | Household history, newest first |
+| `POST /api/shopping-lists` | Build a list from a validated meal plan and optional extras. Duplicate ingredients are merged after unit conversion |
+| `GET /api/shopping-lists` · `GET /api/shopping-lists/{id}` | The household's newest list · one list. Another household's id is 404 |
+| `POST /api/shopping-lists/{id}/lines` | Add an extra item by hand |
 
 How it fits together:
 
@@ -188,9 +191,10 @@ copied from a meal plan use the units in
 [the meal-plan contract](docs/meal-plan-contract.md). A line the household adds by hand
 may use any unit. The contract is accepted: reconciliation will copy
 `MealPlan.ingredients()` onto the list, and a pantry unit it cannot convert is stored on
-the line as `conversion_issue` rather than guessed. Creating a list from a plan, the
-shopping screen, and applying a purchase are separate follow-up changes. There is no
-shopping HTTP route yet. Missing ingredients are calculated by comparing the plan with
-usable pantry stock: same-unit quantities are subtracted, a best-by date before today is
-ignored, and a different unit is converted when it is mass-to-mass or volume-to-volume.
-Mass against volume, and any pantry unit outside the meal-plan list, is flagged for the household to resolve.
+the line as `conversion_issue` rather than guessed. Missing ingredients subtract usable
+pantry stock. Same-unit and convertible quantities are combined; mass against volume, or a
+pantry unit outside the meal-plan list, is flagged. A best-by date before today is ignored
+once that date is stored on the item. `POST /api/shopping-lists` checks the plan with
+`MealPlanValidator`, merges duplicate ingredients, and stores one line per ingredient plus
+any extras. A household is required. Another household's list id returns 404. The shopping
+screen and applying a purchase come next.

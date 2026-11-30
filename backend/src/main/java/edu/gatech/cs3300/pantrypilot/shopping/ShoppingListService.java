@@ -1,21 +1,30 @@
 package edu.gatech.cs3300.pantrypilot.shopping;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import edu.gatech.cs3300.pantrypilot.common.ApiException;
 import edu.gatech.cs3300.pantrypilot.household.HouseholdService;
+import edu.gatech.cs3300.pantrypilot.inventory.InventoryService;
 import edu.gatech.cs3300.pantrypilot.inventory.StockRules;
+import edu.gatech.cs3300.pantrypilot.mealplan.MealPlan;
+import edu.gatech.cs3300.pantrypilot.mealplan.MealPlanRequest;
 import edu.gatech.cs3300.pantrypilot.mealplan.RecipeIngredient;
+import edu.gatech.cs3300.pantrypilot.mealplan.validation.MealPlanValidator;
+import edu.gatech.cs3300.pantrypilot.mealplan.validation.Violation;
+import edu.gatech.cs3300.pantrypilot.shopping.ShortageCalculator.Shortage;
+import edu.gatech.cs3300.pantrypilot.shopping.ShortageCalculator.Stock;
 
-// Stores a household's shopping list. Reconciliation fills the lines later; this service
-// only checks that a line is a real quantity in a known shape, and that the list belongs
-// to the caller's household.
+// Stores a household's shopping list and fills it from a validated meal plan. Lines for
+// the same ingredient are merged by ShortageCalculator, including unit conversion.
 @Service
 @Transactional
 public class ShoppingListService {
@@ -23,18 +32,74 @@ public class ShoppingListService {
 	public record LineDraft(String name, BigDecimal quantity, String unit, LineSource source, String conversionIssue) {
 	}
 
+	public record SavedList(ShoppingList list, List<ShoppingLine> lines) {
+	}
+
 	private final ShoppingListRepository lists;
 	private final ShoppingLineRepository lines;
 	private final HouseholdService households;
+	private final InventoryService inventory;
+	private final MealPlanValidator validator;
 
-	public ShoppingListService(ShoppingListRepository lists, ShoppingLineRepository lines, HouseholdService households) {
+	public ShoppingListService(ShoppingListRepository lists, ShoppingLineRepository lines, HouseholdService households,
+			InventoryService inventory, MealPlanValidator validator) {
 		this.lists = lists;
 		this.lines = lines;
 		this.households = households;
+		this.inventory = inventory;
+		this.validator = validator;
 	}
 
 	public ShoppingList create(UUID userId) {
 		return lists.saveAndFlush(new ShoppingList(households.requireHouseholdId(userId)));
+	}
+
+	// Copies the plan's missing ingredients onto a new list, then appends anything the
+	// household added by hand. An invalid plan is rejected before a list is saved.
+	public SavedList reconcile(UUID userId, MealPlanRequest request, MealPlan plan, List<LineDraft> extras) {
+		boolean hasExtras = extras != null && !extras.isEmpty();
+		if (plan == null && !hasExtras) {
+			throw ApiException.badRequest("Add a meal plan or at least one extra item.");
+		}
+		if (plan != null) {
+			if (request == null) {
+				throw ApiException.badRequest("Include the meal-plan request so the plan can be checked.");
+			}
+			List<Violation> violations = validator.validate(request, plan);
+			if (!violations.isEmpty()) {
+				throw ApiException.badRequest(violations.stream().map(Violation::toString).collect(Collectors.joining(" ")));
+			}
+		}
+		ShoppingList list = create(userId);
+		if (plan != null) {
+			List<Stock> stocks = inventory.list(userId, null).stream()
+				.map(item -> new Stock(item.getName(), item.getQuantity(), item.getUnit(), null))
+				.toList();
+			for (Shortage shortage : ShortageCalculator.missing(plan.ingredients(), stocks, LocalDate.now(ZoneOffset.UTC))) {
+				addLine(userId, list.getId(), new LineDraft(shortage.name(), shortage.quantity(), shortage.unit(),
+					LineSource.PLAN, shortage.conversionIssue()));
+			}
+		}
+		if (hasExtras) {
+			for (LineDraft extra : extras) {
+				addLine(userId, list.getId(), new LineDraft(extra.name(), extra.quantity(), extra.unit(), LineSource.EXTRA, null));
+			}
+		}
+		return view(userId, list.getId());
+	}
+
+	@Transactional(readOnly = true)
+	public SavedList latest(UUID userId) {
+		UUID householdId = households.requireHouseholdId(userId);
+		return lists.findByHouseholdIdOrderByCreatedAtDesc(householdId).stream().findFirst()
+			.map(list -> new SavedList(list, lines.findByListIdOrderByPositionAsc(list.getId())))
+			.orElse(null);
+	}
+
+	@Transactional(readOnly = true)
+	public SavedList view(UUID userId, UUID listId) {
+		ShoppingList list = find(userId, listId);
+		return new SavedList(list, lines.findByListIdOrderByPositionAsc(list.getId()));
 	}
 
 	public ShoppingLine addLine(UUID userId, UUID listId, LineDraft draft) {
