@@ -3,6 +3,7 @@ package edu.gatech.cs3300.pantrypilot.shopping;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -116,6 +117,49 @@ public class ShoppingListService {
 	public List<ShoppingLine> lines(UUID userId, UUID listId) {
 		ShoppingList list = find(userId, listId);
 		return lines.findByListIdOrderByPositionAsc(list.getId());
+	}
+
+	// Applies the checked lines to the pantry in this transaction, then remembers the submission.
+	// The same submission id returns the list without adding stock again. A different id is rejected.
+	// The id is stored only after every line succeeds, so a failure rolls the stock and the id back.
+	public SavedList purchase(UUID userId, UUID listId, String submissionId, List<UUID> lineIds) {
+		ShoppingList list = find(userId, listId);
+		String id = required(submissionId, 80, "Enter a purchase submission id.");
+		if (list.getSubmissionId() != null) {
+			if (!list.getSubmissionId().equals(id)) {
+				throw ApiException.conflict("This shopping list was already purchased with a different submission.");
+			}
+			return new SavedList(list, lines.findByListIdOrderByPositionAsc(list.getId()));
+		}
+		if (lineIds == null || lineIds.isEmpty()) {
+			throw ApiException.badRequest("Choose at least one line to purchase.");
+		}
+		List<ShoppingLine> selected = lines.findByListIdOrderByPositionAsc(list.getId()).stream()
+			.filter(line -> lineIds.contains(line.getId()))
+			.toList();
+		if (selected.size() != new HashSet<>(lineIds).size()) {
+			throw ApiException.notFound("One of those lines is not on this shopping list.");
+		}
+		for (ShoppingLine line : selected) {
+			applyPurchase(userId, line);
+		}
+		list.recordSubmission(id);
+		lists.saveAndFlush(list);
+		return new SavedList(list, lines.findByListIdOrderByPositionAsc(list.getId()));
+	}
+
+	// A matching pantry item with a convertible unit is increased. Otherwise a new item is created.
+	private void applyPurchase(UUID userId, ShoppingLine line) {
+		var match = inventory.list(userId, null).stream()
+			.filter(item -> IngredientNames.normalize(item.getName()).equals(line.getName()))
+			.filter(item -> UnitConverter.convert(line.getQuantity(), line.getUnit(), item.getUnit()).issue() == null)
+			.findFirst();
+		if (match.isPresent()) {
+			BigDecimal amount = UnitConverter.convert(line.getQuantity(), line.getUnit(), match.get().getUnit()).quantity();
+			inventory.receive(userId, match.get().getId(), amount);
+			return;
+		}
+		inventory.create(userId, new InventoryService.ItemFields(line.getName(), line.getQuantity(), line.getUnit(), "", "Pantry"));
 	}
 
 	// Remembers the id of a purchase apply. The same id is a no-op; a different id is rejected

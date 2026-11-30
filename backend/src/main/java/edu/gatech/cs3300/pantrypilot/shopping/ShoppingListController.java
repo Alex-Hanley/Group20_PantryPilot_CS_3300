@@ -33,6 +33,9 @@ public class ShoppingListController {
 	public record CreateRequest(MealPlanRequest request, MealPlan plan, List<ExtraRequest> extras) {
 	}
 
+	public record PurchaseRequest(String submissionId, List<UUID> lineIds) {
+	}
+
 	public record LineResponse(UUID id, String name, BigDecimal quantity, String unit, String source,
 			String conversionIssue, int position) {
 
@@ -74,6 +77,11 @@ public class ShoppingListController {
 			.map(extra -> new LineDraft(extra.name(), extra.quantity(), extra.unit(), LineSource.EXTRA, null))
 			.toList();
 		return ListResponse.of(shopping.reconcile(user.id(), body.request(), body.plan(), extras));
+	}
+
+	@PostMapping("/{id}/purchase")
+	ListResponse purchase(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id, @RequestBody PurchaseRequest body) {
+		return ListResponse.of(shopping.purchase(user.id(), id, body.submissionId(), body.lineIds()));
 	}
 
 	@PostMapping("/{id}/lines")

@@ -78,6 +78,30 @@ class ShoppingListApiTests extends ApiTestSupport {
 			.session(stranger)).andExpect(status().isForbidden());
 	}
 
+	@Test
+	void aPurchaseAddsStockOnceAndASecondSubmissionIsRejected() throws Exception {
+		MockHttpSession session = userWithHousehold("Ada");
+		String created = mvc.perform(json(post("/api/shopping-lists"),
+			"{\"extras\":[{\"name\":\"rice\",\"quantity\":2,\"unit\":\"cup\"}]}").session(session))
+			.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+		String listId = com.jayway.jsonpath.JsonPath.read(created, "$.id");
+		String lineId = com.jayway.jsonpath.JsonPath.read(created, "$.lines[0].id");
+		String body = "{\"submissionId\":\"buy-1\",\"lineIds\":[\"%s\"]}".formatted(lineId);
+
+		mvc.perform(json(post("/api/shopping-lists/{id}/purchase", listId), body).session(session))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.submissionId").value("buy-1"));
+		mvc.perform(get("/api/items").session(session))
+			.andExpect(jsonPath("$[0].name").value("rice"))
+			.andExpect(jsonPath("$[0].quantity").value(2));
+		mvc.perform(json(post("/api/shopping-lists/{id}/purchase", listId), body).session(session)).andExpect(status().isOk());
+		mvc.perform(get("/api/items").session(session)).andExpect(jsonPath("$[0].quantity").value(2));
+		mvc.perform(json(post("/api/shopping-lists/{id}/purchase", listId),
+			"{\"submissionId\":\"buy-2\",\"lineIds\":[\"%s\"]}".formatted(lineId)).session(session))
+			.andExpect(status().isConflict());
+		mvc.perform(get("/api/items").session(session)).andExpect(jsonPath("$[0].quantity").value(2));
+	}
+
 	private String planBody(MealPlanRequest request) throws Exception {
 		return json.writeValueAsString(Map.of("request", request, "plan", TestPlans.validFor(request)));
 	}
