@@ -5,46 +5,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.mock.web.MockHttpSession;
 
-import edu.gatech.cs3300.pantrypilot.mealplan.ScriptedProvider;
 import edu.gatech.cs3300.pantrypilot.mealplan.TestPlans;
 import edu.gatech.cs3300.pantrypilot.mealplan.ai.ProviderException.Kind;
 
 // Black-box tests for POST /api/meal-plans/proposals with the AI provider replaced by a
 // scripted fake, so no network or API key is needed.
-@Import(MealPlanProposalApiTests.FakeAi.class)
-class MealPlanProposalApiTests extends ApiTestSupport {
-
-	@TestConfiguration(proxyBeanMethods = false)
-	static class FakeAi {
-
-		@Bean
-		@Primary
-		ScriptedProvider scriptedProvider() {
-			return new ScriptedProvider();
-		}
-
-	}
-
-	static final String REQUEST = """
-		{"servings": 2, "mealTypes": ["LUNCH", "DINNER"], "maxPrepMinutes": 30,
-		 "exclusions": ["peanut"], "cuisines": ["Italian"]}""";
-
-	@Autowired
-	ScriptedProvider provider;
-
-	@BeforeEach
-	void resetProvider() {
-		provider.reset();
-	}
+class MealPlanProposalApiTests extends MealPlanApiTestSupport {
 
 	@Test
 	void requiresLogin() throws Exception {
@@ -60,7 +29,7 @@ class MealPlanProposalApiTests extends ApiTestSupport {
 	}
 
 	@Test
-	void returnsAValidProposal() throws Exception {
+	void returnsAValidProposalAndSavesItAsADraft() throws Exception {
 		provider.thenReturn(TestPlans.validFor(TestPlans.request()));
 		MockHttpSession session = userWithHousehold("Sam");
 
@@ -70,7 +39,10 @@ class MealPlanProposalApiTests extends ApiTestSupport {
 			.andExpect(jsonPath("$.plan.days.length()").value(5))
 			.andExpect(jsonPath("$.plan.days[0].meals[0].recipe.ingredients[0].unit").value("g"))
 			.andExpect(jsonPath("$.violations").isEmpty())
-			.andExpect(jsonPath("$.attempts[0].outcome").value("VALID"));
+			.andExpect(jsonPath("$.attempts[0].outcome").value("VALID"))
+			.andExpect(jsonPath("$.draft.status").value("DRAFT"))
+			.andExpect(jsonPath("$.draft.version").value(0))
+			.andExpect(jsonPath("$.draft.createdByName").value("Sam"));
 	}
 
 	@Test
