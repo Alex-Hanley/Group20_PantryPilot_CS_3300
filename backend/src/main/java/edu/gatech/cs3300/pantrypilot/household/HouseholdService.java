@@ -31,11 +31,14 @@ public class HouseholdService {
 	private final HouseholdRepository households;
 	private final HouseholdMemberRepository members;
 	private final UserRepository users;
+	private final ShoppingItemRepository shoppingItems;
 
-	public HouseholdService(HouseholdRepository households, HouseholdMemberRepository members, UserRepository users) {
+	public HouseholdService(HouseholdRepository households, HouseholdMemberRepository members, UserRepository users,
+			ShoppingItemRepository shoppingItems) {
 		this.households = households;
 		this.members = members;
 		this.users = users;
+		this.shoppingItems = shoppingItems;
 	}
 
 	@Transactional
@@ -76,6 +79,7 @@ public class HouseholdService {
 		if (ownerId.equals(memberId)) throw ApiException.badRequest("The owner cannot remove themself. Transfer ownership first.");
 		HouseholdMember target = members.findByHouseholdIdAndUserId(owner.getHouseholdId(), memberId)
 			.orElseThrow(() -> ApiException.notFound("Member not found in this household."));
+		shoppingItems.findByHouseholdIdAndAssignedUserId(owner.getHouseholdId(), memberId).forEach(ShoppingItem::unassign);
 		members.delete(target);
 	}
 

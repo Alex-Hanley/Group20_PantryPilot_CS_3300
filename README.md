@@ -59,6 +59,13 @@ whose `detail` is a message to show the user; invalid fields are listed in `erro
 | `POST /api/households/current/members/transfer-ownership` | Owner transfers ownership to an existing member |
 | `GET /api/comments?resourceType=MEAL_PLAN&resourceId={uuid}` · `POST /api/comments` | List or add household comments for a meal plan or shopping list resource |
 | `DELETE /api/comments/{id}` | Comment author removes their own comment |
+| `GET /api/shopping-items` · `POST /api/shopping-items` | List or add household shopping items |
+| `PUT /api/shopping-items/{id}/assignment` | Assign to a household member, or send `{"userId": null}` to unassign |
+
+The frontend exposes `ShoppingAssignment` for shopping-list rows. It renders the
+current household members, supports explicit unassignment, disables itself while
+the request is pending, restores the previous value on failure, and reports the
+server validation message.
 
 The frontend exposes the reusable `CommentThread` component for persisted meal-plan
 and shopping-list resource IDs. It loads comments household-scoped, trims and

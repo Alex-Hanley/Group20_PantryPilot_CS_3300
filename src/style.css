@@ -100,3 +100,5 @@ select { width: 100%; padding: 10px 12px; border: 1px solid #a8b5aa; border-radi
 .comment-list li { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid #e1e6dd; }
 .comment-list p { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .comment-list time { font-size: .8rem; }
+.shopping-assignment { flex: 0 1 190px; }
+.shopping-assignment small.error { display: block; padding: 6px; margin-top: 4px; }

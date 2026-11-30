@@ -12,6 +12,8 @@ public interface HouseholdMemberRepository extends JpaRepository<HouseholdMember
 
 	Optional<HouseholdMember> findByHouseholdIdAndUserId(UUID householdId, UUID userId);
 
+	List<HouseholdMember> findByHouseholdId(UUID householdId);
+
 	List<HouseholdMember> findByHouseholdIdOrderByJoinedAtAsc(UUID householdId);
 
 }
