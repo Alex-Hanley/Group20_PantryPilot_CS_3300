@@ -50,8 +50,7 @@ public class MealPlanService {
 		requireValid(request, plan, "Only a plan that meets every constraint can be saved.");
 		StoredMealPlan stored = plans.saveAndFlush(new StoredMealPlan(householdId, userId,
 			json.writeValueAsString(request), json.writeValueAsString(plan)));
-		publish(userId, stored, Action.PLAN_DRAFTED, "Drafted a %d-day meal plan for %d %s"
-			.formatted(MealPlanRequest.DAYS, request.servings(), request.servings() == 1 ? "serving" : "servings"));
+		publish(userId, stored, Action.PLAN_DRAFTED, "Drafted " + describe(request));
 		return decode(stored);
 	}
 
@@ -83,7 +82,7 @@ public class MealPlanService {
 		requireValid(saved.request(), saved.plan(), "This plan no longer meets its constraints and cannot be approved.");
 		stored.approve(userId);
 		plans.saveAndFlush(stored);
-		publish(userId, stored, Action.PLAN_APPROVED, "Approved the meal plan drafted on " + stored.getCreatedAt().toString().substring(0, 10));
+		publish(userId, stored, Action.PLAN_APPROVED, "Approved " + describe(saved.request()));
 		return decode(stored);
 	}
 
@@ -119,6 +118,13 @@ public class MealPlanService {
 		if (!violations.isEmpty()) {
 			throw ApiException.conflict(message + " First problem: " + violations.getFirst());
 		}
+	}
+
+	// "a 5-day meal plan for 2 servings", for activity messages. It deliberately has no date:
+	// the server only knows UTC, and the activity list already shows each event's local time.
+	private static String describe(MealPlanRequest request) {
+		return "a %d-day meal plan for %d %s".formatted(MealPlanRequest.DAYS, request.servings(),
+			request.servings() == 1 ? "serving" : "servings");
 	}
 
 	private SavedPlan decode(StoredMealPlan stored) {
