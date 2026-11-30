@@ -18,6 +18,7 @@ async function mockBackend(page: Page, items: Item[], failDiscard = false) {
     if (path.endsWith('/me')) return route.fulfill({ json: { id: 'u', displayName: 'Sam', household: { id: 'h', name: 'Home' } } });
     if (path === '/api/activity') return route.fulfill({ json: [] });
     if (path === '/api/waste/summary') return route.fulfill({ json: noWaste });
+    if (path === '/api/waste/goal') return route.fulfill({ json: { monthlyLimit: null, progress: null } });
     if (request.method() === 'GET') return route.fulfill({ json: items });
     const body = request.postDataJSON();
     requests.push({ path, body });

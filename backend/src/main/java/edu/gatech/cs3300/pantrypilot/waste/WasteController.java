@@ -1,9 +1,16 @@
 package edu.gatech.cs3300.pantrypilot.waste;
 
+import java.math.BigDecimal;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import edu.gatech.cs3300.pantrypilot.auth.CurrentUser;
@@ -14,6 +21,10 @@ import edu.gatech.cs3300.pantrypilot.inventory.DiscardReason;
 @RestController
 @RequestMapping("/api/waste")
 public class WasteController {
+
+	// monthlyLimit is in dollars; it is rounded to the cent.
+	public record GoalRequest(BigDecimal monthlyLimit) {
+	}
 
 	private final WasteService waste;
 
@@ -35,6 +46,24 @@ public class WasteController {
 			category == null || category.isBlank() ? null : category,
 			reason == null || reason.isBlank() ? null : DiscardReason.fromCode(reason));
 		return waste.summary(user.id(), filter, Dates.zone(zone));
+	}
+
+	// The monthly goal and this month's progress in the viewer's time zone (both null if none).
+	@GetMapping("/goal")
+	WasteService.GoalView goal(@AuthenticationPrincipal CurrentUser user, @RequestParam(required = false) String zone) {
+		return waste.goal(user.id(), Dates.zone(zone));
+	}
+
+	@PutMapping("/goal")
+	WasteService.GoalView setGoal(@AuthenticationPrincipal CurrentUser user, @RequestParam(required = false) String zone,
+			@RequestBody GoalRequest body) {
+		return waste.setGoal(user.id(), body.monthlyLimit(), Dates.zone(zone));
+	}
+
+	@DeleteMapping("/goal")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void removeGoal(@AuthenticationPrincipal CurrentUser user) {
+		waste.removeGoal(user.id());
 	}
 
 }

@@ -62,6 +62,8 @@ whose `detail` is a message to show the user; invalid fields are listed in `erro
 | `POST /api/items/{id}/snooze` | Hide a dated item from the action queue until `{"until": "YYYY-MM-DD"}` |
 | `DELETE /api/items/{id}` | Remove an item |
 | `GET /api/activity?limit=50` | Household history, newest first |
+| `GET /api/waste/goal?zone=` | The monthly waste goal and this month's progress (`null` when there is no goal) |
+| `PUT /api/waste/goal?zone=` · `DELETE /api/waste/goal` | Set or change the goal with `{"monthlyLimit": 25}` (dollars) · remove it |
 | `GET /api/waste/summary?from=&to=&category=&reason=&zone=` | Waste totals, breakdowns by month, category, and reason, and the matching discards; dates are inclusive `YYYY-MM-DD` in the IANA time zone `zone` (default UTC) |
 
 How it fits together:
@@ -181,7 +183,7 @@ replace backend integration tests.
 
 The account view loads inventory and recent activity from the backend, and sends add/edit/consume/restore/remove operations to `/api/items`. Edits include the server version. A conflict preserves the draft and requires canceling and reopening the refreshed item; it never overwrites another member's changes automatically. Refresh inventory retrieves changes from other sessions. A 401 returns the user to sign-in. There is no automatic import of browser-local records.
 
-The current backend does not expose waste goals yet. Those existing features remain available in the development-only local demo pending their backend integration. The shared inventory screen intentionally only exposes persisted API fields. Browser integration tests mock the API contract; test against the running backend before releasing.
+Every feature of the local demo (expiry triage, the action queue, discards, waste analytics, the monthly goal, and CSV export) is now also available in the account pantry, backed by the API. The local demo remains for the browser-only feature tests. Browser integration tests mock the API contract; test against the running backend before releasing.
 
 ## Shopping lists (MMF 4)
 
@@ -229,3 +231,16 @@ category, and reason, most costly first. The browser sends its time zone, so a d
 made at 11 p.m. on Nov 30 in New York counts on Nov 30 even though it is Dec 1 in UTC.
 The filters, totals, and tables are the same `WasteReport` component the local demo
 uses. The summary reloads after every inventory change.
+
+### Shared waste goal and CSV export
+
+The monthly goal is stored per household (`waste_goals`, migration `V4`), so every
+member sees the same goal. `GET /api/waste/goal` returns it with this month's
+progress, calculated on the server from the discard records (`goalProgress` in
+`WasteSummary`, with the same rules as `goalProgress` in `src/waste.ts`): the month
+is the one containing today in the viewer's time zone, the status turns "close to
+the limit" at 80% and "over" above it, and filters never apply. Setting, changing,
+and removing the goal are recorded in the activity history ("Set the monthly waste
+goal to $25.00"). A limit of $0 is a real goal: a zero-waste month. Export CSV
+downloads the summary currently on screen, which comes from the server, using the
+same `wasteCsv` format as the local demo.

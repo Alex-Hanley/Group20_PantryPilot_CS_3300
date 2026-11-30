@@ -165,7 +165,7 @@ export function ServerPantry() {
       </li>)}</ul>
       {!busy && items.length === 0 && <p>Your pantry is empty. Add your first item above.</p>}
     </section>
-    <ServerWaste revision={revision} />
+    <ServerWaste revision={revision} today={today} onChange={() => void reload()} />
     <section><h2>Recent activity</h2><ul className="history">{activity.map(event => <li key={event.id}><span>{event.actorName && `${event.actorName}: `}{event.message}</span><time dateTime={event.time}>{new Date(event.time).toLocaleString()}</time></li>)}</ul></section>
   </main>;
 }

@@ -32,6 +32,7 @@ async function mockBackend(page: Page, summaryFor: (params: URLSearchParams) => 
       const body = summaryFor(url.searchParams);
       return body ? route.fulfill({ json: body }) : route.fulfill({ status: 500, json: { detail: 'Waste is unavailable.' } });
     }
+    if (url.pathname === '/api/waste/goal') return route.fulfill({ json: { monthlyLimit: null, progress: null } });
     if (url.pathname === '/api/items') return route.fulfill({ json: [milk] });
     milk = { ...milk, quantity: milk.quantity - request.postDataJSON().amount, version: milk.version + 1 };
     return route.fulfill({ json: milk });
@@ -48,7 +49,6 @@ test('the server summary is shown with its totals, breakdowns, and discards', as
   await expect(waste.getByRole('table', { name: 'By month' }).getByRole('row', { name: 'Nov 2026 2 $4.00' })).toBeVisible();
   await expect(waste.getByRole('table', { name: 'By category' }).getByRole('row', { name: 'Uncategorized 1 $0.00' })).toBeVisible();
   await expect(waste.getByRole('table', { name: 'Discards' }).getByRole('row', { name: /Bread · Uncategorized 0.5 loaf Spoiled —/ })).toBeVisible();
-  await expect(waste.getByRole('button', { name: 'Export CSV' })).toHaveCount(0);
   expect(queries[0].get('zone')).toBeTruthy();
   expect([...queries[0].keys()]).toEqual(['zone']);
 });
