@@ -190,4 +190,6 @@ may use any unit. The contract is accepted: reconciliation will copy
 `MealPlan.ingredients()` onto the list, and a pantry unit it cannot convert is stored on
 the line as `conversion_issue` rather than guessed. Creating a list from a plan, the
 shopping screen, and applying a purchase are separate follow-up changes. There is no
-shopping HTTP route yet.
+shopping HTTP route yet. Missing ingredients are calculated by comparing the plan with
+usable pantry stock: same-unit quantities are subtracted, a best-by date before today is
+ignored, and a different unit is flagged instead of guessed.

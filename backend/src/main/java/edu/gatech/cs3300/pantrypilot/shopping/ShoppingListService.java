@@ -75,8 +75,8 @@ public class ShoppingListService {
 	}
 
 	private static String normalizeName(String name) {
-		String cleaned = required(name, 100, "Enter an ingredient name.").toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
-		if (cleaned.isEmpty()) {
+		String cleaned = IngredientNames.normalize(name);
+		if (cleaned.isEmpty() || cleaned.length() > 100) {
 			throw ApiException.badRequest("Enter an ingredient name.");
 		}
 		return cleaned;
