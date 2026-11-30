@@ -196,5 +196,6 @@ pantry stock. Same-unit and convertible quantities are combined; mass against vo
 pantry unit outside the meal-plan list, is flagged. A best-by date before today is ignored
 once that date is stored on the item. `POST /api/shopping-lists` checks the plan with
 `MealPlanValidator`, merges duplicate ingredients, and stores one line per ingredient plus
-any extras. A household is required. Another household's list id returns 404. The shopping
-screen and applying a purchase come next.
+any extras. A household is required. Another household's list id returns 404. The account
+pantry has a Shopping list section for those lines, including conversion problems and
+items added by hand. Applying a purchase comes next.

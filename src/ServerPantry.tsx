@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, errorMessage } from './api';
+import { ShoppingList } from './ShoppingList';
 
 type Fields = { name: string; quantity: number; unit: string; category: string; location: string };
 type Item = Fields & { id: string; version: number; updatedAt: string };
@@ -15,6 +16,7 @@ export function ServerPantry() {
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
   const [query, setQuery] = useState('');
+  const [shopping, setShopping] = useState(false);
   async function refresh() {
     const [nextItems, nextActivity] = await Promise.all([api<Item[]>('/items'), api<Activity[]>('/activity')]);
     setItems(nextItems); setActivity(nextActivity);
@@ -52,7 +54,9 @@ export function ServerPantry() {
   }
   function cancel() { setEditing(null); setDraft(empty); setConflict(false); }
   return <main>
-    <header><h1>Your household pantry</h1><p>Inventory and activity are shared with your household.</p></header>
+    <header><h1>Your household pantry</h1><p>Inventory and activity are shared with your household.</p>
+      <button type="button" className="secondary" onClick={() => setShopping(open => !open)}>{shopping ? 'Hide shopping list' : 'Shopping list'}</button>
+    </header>
     {error && <p role="alert" className="error">{error}</p>}
     <button className="secondary" disabled={busy} onClick={reload}>Refresh inventory</button>
     <section><h2>{editing ? 'Edit item' : 'Add item'}</h2>
@@ -86,5 +90,6 @@ export function ServerPantry() {
       {!busy && items.length === 0 && <p>Your pantry is empty. Add your first item above.</p>}
     </section>
     <section><h2>Recent activity</h2><ul className="history">{activity.map(event => <li key={event.id}><span>{event.actorName && `${event.actorName}: `}{event.message}</span><time dateTime={event.time}>{new Date(event.time).toLocaleString()}</time></li>)}</ul></section>
+    {shopping && <ShoppingList />}
   </main>;
 }
