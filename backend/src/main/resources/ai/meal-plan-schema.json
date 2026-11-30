@@ -1,0 +1,54 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["days"],
+  "properties": {
+    "days": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["day", "meals"],
+        "properties": {
+          "day": { "type": "integer" },
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["mealType", "recipe"],
+              "properties": {
+                "mealType": { "type": "string", "enum": ["BREAKFAST", "LUNCH", "DINNER"] },
+                "recipe": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "cuisine", "prepMinutes", "servings", "ingredients", "steps"],
+                  "properties": {
+                    "name": { "type": "string" },
+                    "cuisine": { "type": "string" },
+                    "prepMinutes": { "type": "integer" },
+                    "servings": { "type": "integer" },
+                    "ingredients": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["name", "quantity", "unit"],
+                        "properties": {
+                          "name": { "type": "string" },
+                          "quantity": { "type": "number" },
+                          "unit": { "type": "string", "enum": ["g", "kg", "ml", "l", "tsp", "tbsp", "cup", "oz", "lb", "each"] }
+                        }
+                      }
+                    },
+                    "steps": { "type": "array", "items": { "type": "string" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
