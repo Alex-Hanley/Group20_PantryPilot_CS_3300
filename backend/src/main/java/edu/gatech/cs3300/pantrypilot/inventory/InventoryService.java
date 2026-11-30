@@ -75,6 +75,15 @@ public class InventoryService {
 		return item;
 	}
 
+	// A purchase adds stock the same way a restore does, but the activity says Purchased.
+	public Item receive(UUID userId, UUID itemId, BigDecimal amount) {
+		Item item = find(userId, itemId);
+		item.setQuantity(StockRules.restore(item.getQuantity(), amount));
+		items.saveAndFlush(item);
+		publish(userId, item, InventoryAction.PURCHASED, "Purchased %s %s of %s".formatted(StockRules.format(amount), item.getUnit(), item.getName()));
+		return item;
+	}
+
 	public Item restore(UUID userId, UUID itemId, BigDecimal amount) {
 		Item item = find(userId, itemId);
 		item.setQuantity(StockRules.restore(item.getQuantity(), amount));

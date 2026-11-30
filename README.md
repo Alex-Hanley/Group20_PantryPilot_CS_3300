@@ -63,6 +63,7 @@ whose `detail` is a message to show the user; invalid fields are listed in `erro
 | `POST /api/shopping-lists` | Build a list from a validated meal plan and optional extras. Duplicate ingredients are merged after unit conversion |
 | `GET /api/shopping-lists` · `GET /api/shopping-lists/{id}` | The household's newest list · one list. Another household's id is 404 |
 | `POST /api/shopping-lists/{id}/lines` | Add an extra item by hand |
+| `POST /api/shopping-lists/{id}/purchase` | Add the checked lines to the pantry in one transaction. The same submission id is applied once |
 
 How it fits together:
 
@@ -198,4 +199,7 @@ once that date is stored on the item. `POST /api/shopping-lists` checks the plan
 `MealPlanValidator`, merges duplicate ingredients, and stores one line per ingredient plus
 any extras. A household is required. Another household's list id returns 404. The account
 pantry has a Shopping list section for those lines, including conversion problems and
-items added by hand. Applying a purchase comes next.
+items added by hand. `POST /api/shopping-lists/{id}/purchase` adds the checked lines to
+the pantry in one transaction. The same submission id does not add the stock again. A
+different id after a purchase is 409. A failure before the submission is stored rolls the
+stock back.
