@@ -2,6 +2,8 @@ package edu.gatech.cs3300.pantrypilot.inventory;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Objects;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -37,6 +39,14 @@ public class Item {
 	@Column(nullable = false, length = 50)
 	private String location;
 
+	// Optional best-by date (MMF 2). Null means the item is undated.
+	@Column(name = "best_by")
+	private LocalDate bestBy;
+
+	// While today is before this date the item is left out of the action queue.
+	@Column(name = "snoozed_until")
+	private LocalDate snoozedUntil;
+
 	// Optimistic locking: Hibernate adds "where version = ?" to every update and raises an
 	// error if someone else saved first. Null until first saved, which is also how
 	// Spring Data tells a new item from an existing one.
@@ -53,18 +63,34 @@ public class Item {
 	}
 
 	public Item(UUID householdId, String name, BigDecimal quantity, String unit, String category, String location) {
+		this(householdId, name, quantity, unit, category, location, null);
+	}
+
+	public Item(UUID householdId, String name, BigDecimal quantity, String unit, String category, String location,
+			LocalDate bestBy) {
 		this.id = UUID.randomUUID();
 		this.householdId = householdId;
 		this.createdAt = Instant.now();
-		update(name, quantity, unit, category, location);
+		update(name, quantity, unit, category, location, bestBy);
 	}
 
-	public void update(String name, BigDecimal quantity, String unit, String category, String location) {
+	// A snooze carries over an edit unless the best-by date itself changed: a new date
+	// means a new decision about the item, so it should show up in the queue again.
+	public void update(String name, BigDecimal quantity, String unit, String category, String location, LocalDate bestBy) {
+		if (!Objects.equals(this.bestBy, bestBy)) {
+			this.snoozedUntil = null;
+		}
 		this.name = name;
 		this.quantity = quantity;
 		this.unit = unit;
 		this.category = category;
 		this.location = location;
+		this.bestBy = bestBy;
+		this.updatedAt = Instant.now();
+	}
+
+	public void snoozeUntil(LocalDate date) {
+		this.snoozedUntil = date;
 		this.updatedAt = Instant.now();
 	}
 
@@ -99,6 +125,14 @@ public class Item {
 
 	public String getLocation() {
 		return location;
+	}
+
+	public LocalDate getBestBy() {
+		return bestBy;
+	}
+
+	public LocalDate getSnoozedUntil() {
+		return snoozedUntil;
 	}
 
 	public Long getVersion() {

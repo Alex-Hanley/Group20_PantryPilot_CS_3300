@@ -55,11 +55,16 @@ whose `detail` is a message to show the user; invalid fields are listed in `erro
 | `GET /api/auth/me` | The logged-in user and their household (or `null`) |
 | `POST /api/households` · `GET /api/households/current` | Create a household (you become its owner) · see it and its members |
 | `GET /api/items?query=` | The household's items, optionally filtered by name, category, or location |
-| `POST /api/items` | Add an item |
+| `POST /api/items` | Add an item; `bestBy` is an optional `YYYY-MM-DD` date |
 | `PUT /api/items/{id}` | Edit an item; send `{"item": {...}, "version": n}` with the version you loaded |
 | `POST /api/items/{id}/consume` · `/restore` | Change stock by `{"amount": n}` |
+| `POST /api/items/{id}/discard` | Throw food away: `{"amount": n, "reason": "expired", "cost": 2.5}`; reason is `expired`, `spoiled`, `leftovers`, or `other`, and `cost` (dollars) is optional |
+| `POST /api/items/{id}/snooze` | Hide a dated item from the action queue until `{"until": "YYYY-MM-DD"}` |
 | `DELETE /api/items/{id}` | Remove an item |
 | `GET /api/activity?limit=50` | Household history, newest first |
+| `GET /api/waste/goal?zone=` | The monthly waste goal and this month's progress (`null` when there is no goal) |
+| `PUT /api/waste/goal?zone=` · `DELETE /api/waste/goal` | Set or change the goal with `{"monthlyLimit": 25}` (dollars) · remove it |
+| `GET /api/waste/summary?from=&to=&category=&reason=&zone=` | Waste totals, breakdowns by month, category, and reason, and the matching discards; dates are inclusive `YYYY-MM-DD` in the IANA time zone `zone` (default UTC) |
 
 How it fits together:
 
@@ -178,4 +183,68 @@ replace backend integration tests.
 
 The account view loads inventory and recent activity from the backend, and sends add/edit/consume/restore/remove operations to `/api/items`. Edits include the server version. A conflict preserves the draft and requires canceling and reopening the refreshed item; it never overwrites another member's changes automatically. Refresh inventory retrieves changes from other sessions. A 401 returns the user to sign-in. There is no automatic import of browser-local records.
 
-The current backend does not expose expiry, snooze, discard, or waste-goal fields. Those existing features remain available in the development-only local demo pending their backend integration. The shared inventory screen intentionally only exposes persisted API fields. Browser integration tests mock the API contract; test against the running backend before releasing.
+Every feature of the local demo (expiry triage, the action queue, discards, waste analytics, the monthly goal, and CSV export) is now also available in the account pantry, backed by the API. The local demo remains for the browser-only feature tests. Browser integration tests mock the API contract; test against the running backend before releasing.
+
+## Shopping lists (MMF 4)
+
+A household shopping list is stored in PostgreSQL (`shopping_lists` and `shopping_lines`,
+migration `V5`). Each line has an ingredient name, an exact quantity, and a unit. Lines
+copied from a meal plan use the units in
+[the meal-plan contract](docs/meal-plan-contract.md). A line the household adds by hand
+may use any unit. The contract is accepted: reconciliation will copy
+`MealPlan.ingredients()` onto the list, and a pantry unit it cannot convert is stored on
+the line as `conversion_issue` rather than guessed. Creating a list from a plan, the
+shopping screen, and applying a purchase are separate follow-up changes. There is no
+shopping HTTP route yet.
+### Shared expiry triage
+
+Best-by dates and snoozes are stored on each item (`best_by` and `snoozed_until`,
+migration `V6`), so the whole household sees the same action queue. Statuses are
+still worked out in the browser from the viewer's local date with the same expiry
+policy as the local demo (`triage` and `buildQueue` in `src/pantry.ts`); the server
+only stores calendar dates, with no time zone. Snooze sends tomorrow's local date,
+because only the browser knows the user's time zone. Changing an item's best-by
+date clears its snooze; other edits keep it. Snoozing is recorded in the activity
+history and, like any change, bumps the item's version.
+
+### Shared discards
+
+Discarding from the queue or the inventory sends the amount, a reason, and an
+optional estimated cost to `POST /api/items/{id}/discard`. In one transaction the
+server takes the amount out of stock (with the same rules and messages as consume),
+adds an activity entry such as "Discarded 1 gal of Milk (Spoiled)", and stores a
+structured row in `discard_events` (migration `V3`) with the item's name, unit, and
+category copied as they were, so the record survives later edits or removal of the
+item. A blank cost is stored as null ("not recorded"), not $0; costs are rounded to
+the cent. The structured row is written by `DiscardRecorder`, which listens for the
+inventory's `ItemDiscardedEvent` (the same Observer pattern as the activity log), so
+the inventory code does not depend on the waste code.
+
+### Shared waste analytics
+
+The account pantry's Waste section shows the summary from `GET /api/waste/summary`,
+so every household member sees the same totals. The server calculates it from the
+discard records only (`WasteSummary`, with the same rules as `summarizeWaste` in
+`src/waste.ts`): filters by an inclusive date range, category, and reason; totals the
+estimated cost and counts discards without one; and breaks the results down by month,
+category, and reason, most costly first. The browser sends its time zone, so a discard
+made at 11 p.m. on Nov 30 in New York counts on Nov 30 even though it is Dec 1 in UTC.
+The filters, totals, and tables are the same `WasteReport` component the local demo
+uses. The summary reloads after every inventory change.
+
+### Shared waste goal and CSV export
+
+The monthly goal is stored per household (`waste_goals`, migration `V4`), so every
+member sees the same goal. `GET /api/waste/goal` returns it with this month's
+progress, calculated on the server from the discard records (`goalProgress` in
+`WasteSummary`, with the same rules as `goalProgress` in `src/waste.ts`): the month
+is the one containing today in the viewer's time zone, the status turns "close to
+the limit" at 80% and "over" above it, and filters never apply. Setting, changing,
+and removing the goal are recorded in the activity history ("Set the monthly waste
+goal to $25.00"). A limit of $0 is a real goal: a zero-waste month. Export CSV
+downloads the summary currently on screen, which comes from the server, using the
+same `wasteCsv` format as the local demo.
+
+### App Engine CI/CD
+
+The workflow follows LocalLens's App Engine deployment approach: frontend and backend checks run first, then successful pushes to `main` deploy the combined application through a self-hosted runner's gcloud login. See [App Engine setup](docs/APP_ENGINE.md) for the required runner, GCP variables, database credentials, and verification steps. The default service name is `pantrypilot`; the project must be configured explicitly.

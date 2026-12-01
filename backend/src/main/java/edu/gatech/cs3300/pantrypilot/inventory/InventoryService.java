@@ -1,6 +1,7 @@
 package edu.gatech.cs3300.pantrypilot.inventory;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -20,7 +21,13 @@ import edu.gatech.cs3300.pantrypilot.household.HouseholdService;
 @Transactional
 public class InventoryService {
 
-	public record ItemFields(String name, BigDecimal quantity, String unit, String category, String location) {
+	// bestBy is optional; null means the item is undated.
+	public record ItemFields(String name, BigDecimal quantity, String unit, String category, String location,
+			LocalDate bestBy) {
+
+		public ItemFields(String name, BigDecimal quantity, String unit, String category, String location) {
+			this(name, quantity, unit, category, location, null);
+		}
 	}
 
 	private final ItemRepository items;
@@ -48,7 +55,7 @@ public class InventoryService {
 	public Item create(UUID userId, ItemFields fields) {
 		UUID householdId = households.requireHouseholdId(userId);
 		Item item = items.saveAndFlush(new Item(householdId, fields.name().trim(), StockRules.checkQuantity(fields.quantity()),
-			fields.unit().trim(), clean(fields.category()), fields.location().trim()));
+			fields.unit().trim(), clean(fields.category()), fields.location().trim(), fields.bestBy()));
 		publish(userId, item, InventoryAction.ADDED, "Added %s: %s %s".formatted(item.getName(), StockRules.format(item.getQuantity()), item.getUnit()));
 		return item;
 	}
@@ -61,7 +68,7 @@ public class InventoryService {
 			throw ApiException.conflict("%s was changed by someone else. Reload to see the latest version.".formatted(item.getName()));
 		}
 		item.update(fields.name().trim(), StockRules.checkQuantity(fields.quantity()), fields.unit().trim(),
-			clean(fields.category()), fields.location().trim());
+			clean(fields.category()), fields.location().trim(), fields.bestBy());
 		items.saveAndFlush(item);
 		publish(userId, item, InventoryAction.UPDATED, "Updated %s: %s %s".formatted(item.getName(), StockRules.format(item.getQuantity()), item.getUnit()));
 		return item;
@@ -80,6 +87,36 @@ public class InventoryService {
 		item.setQuantity(StockRules.restore(item.getQuantity(), amount));
 		items.saveAndFlush(item);
 		publish(userId, item, InventoryAction.RESTORED, "Restored %s %s of %s".formatted(StockRules.format(amount), item.getUnit(), item.getName()));
+		return item;
+	}
+
+	// Hides a dated item from the action queue until the given date. The frontend sends the
+	// date (tomorrow in the user's time zone), because only the browser knows the local date.
+	public Item snooze(UUID userId, UUID itemId, LocalDate until) {
+		Item item = find(userId, itemId);
+		if (item.getBestBy() == null) {
+			throw ApiException.badRequest("Add a best-by date to %s before snoozing it.".formatted(item.getName()));
+		}
+		item.snoozeUntil(until);
+		items.saveAndFlush(item);
+		publish(userId, item, InventoryAction.SNOOZED, "Snoozed %s until %s".formatted(item.getName(), until));
+		return item;
+	}
+
+	// Throws food away: takes the amount out of stock, records it in the activity history,
+	// and publishes an ItemDiscardedEvent with the structured facts for waste analytics.
+	// Everything runs in this one transaction, so a discard is saved completely or not at all.
+	public Item discard(UUID userId, UUID itemId, BigDecimal amount, String reasonCode, BigDecimal cost) {
+		Item item = find(userId, itemId);
+		DiscardReason reason = DiscardReason.fromCode(reasonCode);
+		BigDecimal cents = StockRules.checkCost(cost);
+		item.setQuantity(StockRules.discard(item.getQuantity(), amount, item.getName(), item.getUnit()));
+		items.saveAndFlush(item);
+		BigDecimal discarded = new BigDecimal(StockRules.format(amount));
+		publish(userId, item, InventoryAction.DISCARDED, "Discarded %s %s of %s (%s)".formatted(StockRules.format(amount),
+			item.getUnit(), item.getName(), reason.label()));
+		events.publishEvent(new ItemDiscardedEvent(item.getHouseholdId(), userId, item.getId(), item.getName(), discarded,
+			item.getUnit(), item.getCategory(), reason, cents));
 		return item;
 	}
 

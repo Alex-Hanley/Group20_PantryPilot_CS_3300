@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Test;
 
@@ -77,6 +78,37 @@ class StockRulesTests {
 		assertThat(StockRules.format(d("2.000000"))).isEqualTo("2");
 		assertThat(StockRules.format(d("100"))).isEqualTo("100");
 		assertThat(StockRules.format(d("0.500"))).isEqualTo("0.5");
+	}
+
+	@Test
+	void discardingUsesTheSameRulesAsConsumingWithItsOwnWording() {
+		assertThat(StockRules.discard(d("2.5"), d("2.5"), "Rice", "kg")).isEqualByComparingTo("0");
+		assertThatThrownBy(() -> StockRules.discard(d("2.5"), d("3"), "Rice", "kg"))
+			.hasMessageContaining("Cannot discard more than 2.5 kg of Rice.");
+		assertThatThrownBy(() -> StockRules.discard(d("2.5"), d("0"), "Rice", "kg"))
+			.hasMessageContaining("Enter a positive amount to discard.");
+		assertThatThrownBy(() -> StockRules.discard(d("2.5"), null, "Rice", "kg"))
+			.hasMessageContaining("Enter a positive amount to discard.");
+	}
+
+	@Test
+	void aMissingCostStaysNotRecorded() {
+		assertThat(StockRules.checkCost(null)).isNull();
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "0, 0.00", "1.005, 1.01", "2.499, 2.50", "3, 3.00", "99999999.99, 99999999.99" })
+	void costsAreRoundedToTheCent(String cost, String expected) {
+		assertThat(StockRules.checkCost(d(cost))).isEqualByComparingTo(expected).hasScaleOf(2);
+	}
+
+	@Test
+	void negativeAndHugeCostsAreRejected() {
+		assertThatThrownBy(() -> StockRules.checkCost(d("-0.01")))
+			.isInstanceOf(ApiException.class)
+			.hasMessageContaining("Enter an estimated cost of zero or more, or leave it blank.");
+		assertThatThrownBy(() -> StockRules.checkCost(d("99999999.995")))
+			.hasMessageContaining("That cost is too large.");
 	}
 
 }
