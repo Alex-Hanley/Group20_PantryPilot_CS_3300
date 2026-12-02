@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, errorMessage, type User } from './api';
+import { HouseholdManagement } from './HouseholdManagement';
 
 export function AccountGate({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -59,16 +60,24 @@ export function AccountGate({ children }: { children: ReactNode }) {
         <button onClick={logout} disabled={busy}>Sign out</button></>}
     </div>
     {error && <p role="alert" className="error account-error">{error}</p>}
-    {user?.household ? <div key={`${user.id}:${user.household.id}`}>{children}</div> : <main>
+    {user?.household ? <div key={`${user.id}:${user.household.id}`}><HouseholdManagement user={user} onUserChange={setUser} />{children}</div> : user ? <>
+      <HouseholdManagement user={user} onUserChange={setUser} />
+      <main><section><h2>Create a new household</h2>
+        <form onSubmit={submit}><fieldset disabled={busy}>
+          <label>Household name<input name="household" required maxLength={60} /></label>
+          <button type="submit">{busy ? 'Please wait…' : 'Create household'}</button>
+        </fieldset></form>
+      </section></main>
+    </> : <main>
       <section><h1>{user ? 'Create your household' : mode === 'login' ? 'Sign in' : 'Create an account'}</h1>
         <form onSubmit={submit}><fieldset disabled={busy}>
-          {user ? <label>Household name<input name="household" required maxLength={60} /></label> : <>
+          {<>
             {mode === 'register' && <label>Display name<input name="displayName" required maxLength={50} autoComplete="name" /></label>}
             <label>Email<input name="email" type="email" required maxLength={254} autoComplete="username" /></label>
             <label>Password<input name="password" type="password" required minLength={mode === 'register' ? 8 : undefined}
               maxLength={72} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} /></label>
           </>}
-          <button type="submit">{busy ? 'Please wait…' : user ? 'Create household' : mode === 'login' ? 'Sign in' : 'Register'}</button>
+          <button type="submit">{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Register'}</button>
         </fieldset></form>
         {!user && <p><button className="secondary" disabled={busy} onClick={() => {
           setMode(mode === 'login' ? 'register' : 'login'); setError('');

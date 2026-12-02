@@ -54,6 +54,26 @@ whose `detail` is a message to show the user; invalid fields are listed in `erro
 | `POST /api/auth/login` · `POST /api/auth/logout` | Log in or out |
 | `GET /api/auth/me` | The logged-in user and their household (or `null`) |
 | `POST /api/households` · `GET /api/households/current` | Create a household (you become its owner) · see it and its members |
+| `POST /api/households/join` | Redeem a valid invite code and join its household as a member |
+| `DELETE /api/households/current/members/{userId}` | Owner removes another member |
+| `POST /api/households/current/members/transfer-ownership` | Owner transfers ownership to an existing member |
+| `GET /api/comments?resourceType=MEAL_PLAN&resourceId={uuid}` · `POST /api/comments` | List or add household comments for a meal plan or shopping list resource |
+| `DELETE /api/comments/{id}` | Comment author removes their own comment |
+| `GET /api/shopping-items` · `POST /api/shopping-items` | List or add household shopping items |
+| `PUT /api/shopping-items/{id}/assignment` | Assign to a household member, or send `{"userId": null}` to unassign |
+
+The frontend exposes `ShoppingAssignment` for shopping-list rows. It renders the
+current household members, supports explicit unassignment, disables itself while
+the request is pending, restores the previous value on failure, and reports the
+server validation message.
+
+The frontend exposes the reusable `CommentThread` component for persisted meal-plan
+and shopping-list resource IDs. It loads comments household-scoped, trims and
+validates new comments, shows the author and timestamp, and only renders the remove
+control for the current author. Meal-plan and shopping-list screens can mount it
+once their resource views provide their stable UUIDs.
+| `POST /api/households/current/invites` · `GET /api/households/current/invites` | Owners create one-time-display, time-limited invite codes and view active invite metadata |
+| `DELETE /api/households/current/invites/{id}` | Owner revokes an active invite code |
 | `GET /api/items?query=` | The household's items, optionally filtered by name, category, or location |
 | `POST /api/items` | Add an item; `bestBy` is an optional `YYYY-MM-DD` date |
 | `PUT /api/items/{id}` | Edit an item; send `{"item": {...}, "version": n}` with the version you loaded |
@@ -76,6 +96,10 @@ How it fits together:
   return 404.
 - **Concurrent edits:** items carry a `version`. An edit based on an older
   version returns 409 instead of overwriting someone else's change.
+- **Invite codes:** owner-created household invites expire after 72 hours by
+  default (up to 168 hours), can be revoked, and are stored as SHA-256 digests.
+  The raw code is returned only in the creation response; it is not included in
+  the active-invite list and cannot be recovered from the database.
 - **Quantities** are exact decimals (up to 6 decimal places), so the frontend's
   floating-point rounding issue (D-4) does not occur on the server.
 - **Activity history (Observer pattern):** the inventory service publishes an

@@ -43,3 +43,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Could not complete the request.';
 export type Household = { id: string; name: string; role: 'OWNER' | 'MEMBER' };
 export type User = { id: string; displayName: string; email: string; household: Household | null };
+export type HouseholdMember = { userId: string; displayName: string; role: 'OWNER' | 'MEMBER' };
+export type HouseholdDetails = Household & { members: HouseholdMember[] };
+export type InviteSummary = { id: string; createdAt: string; expiresAt: string };
+export type CreatedInvite = InviteSummary & { code: string };
