@@ -1,6 +1,6 @@
 # Cloud Run deployment
 
-This packages the Vite frontend and Spring backend into one container, so cookies and `/api` requests stay on the same origin. It depends on backend PR #16; merge the account and shared-inventory frontend PRs before deploying an integrated app. Building this branch alone still includes the browser-local frontend. No resources are created by this documentation or by CI.
+This packages the Vite frontend and Spring backend into one container, so cookies and `/api` requests stay on the same origin. It is a manual alternative to the App Engine deploy that CI runs from `main`. No resources are created by this documentation or by CI.
 
 ## Provision once
 
@@ -8,9 +8,10 @@ Use a dedicated GCP project with billing enabled. Enable Cloud Run, Cloud Build,
 
 - An Artifact Registry Docker repository named `pantrypilot`.
 - A VPC and subnet for Cloud Run Direct VPC egress, with private services access configured for Cloud SQL.
-- A PostgreSQL 16 Cloud SQL instance with private IP on that VPC, a `pantrypilot` database, and a dedicated database user. Enable backups before storing real team data. Flyway manages the application's schema; do not manually create its tables.
+- A PostgreSQL 17 Cloud SQL instance with private IP on that VPC, a `pantrypilot` database, and a dedicated database user. Enable backups before storing real team data. Flyway manages the application's schema; do not manually create its tables.
 - A Secret Manager secret holding only the database password, with a numbered version.
-- A runtime service account granted Secret Manager Secret Accessor on that secret only. Configure the Cloud Run service agent's network access for Direct VPC, including Compute Network User on the subnet where required (especially Shared VPC). Permit TCP 5432 from the subnet to Cloud SQL.
+- A Secret Manager secret holding only the OpenAI API key, with a numbered version. Meal planning returns 503 when `OPENAI_API_KEY` is empty.
+- A runtime service account granted Secret Manager Secret Accessor on both of those secrets. Configure the Cloud Run service agent's network access for Direct VPC, including Compute Network User on the subnet where required (especially Shared VPC). Permit TCP 5432 from the subnet to Cloud SQL.
 
 The deployer needs Cloud Run deployment permissions and Service Account User on the runtime identity. The Cloud Build identity needs Artifact Registry Writer and Logs Writer; the invoking user needs permission to submit builds. Database authentication here uses the PostgreSQL user/password over private networking, not IAM database authentication or the Cloud SQL Java connector. Use `sslmode=require` in the JDBC URL and configure Cloud SQL to require encrypted connections. This encrypts traffic but does not verify the server identity; use `verify-full` with a trusted CA and matching hostname if that is required by the deployment policy.
 
@@ -23,7 +24,7 @@ gcloud builds submit --project=YOUR_PROJECT --config=deploy/cloudbuild.yaml \
   --substitutions=_REGION=us-central1,_REPOSITORY=pantrypilot,_TAG=YOUR_COMMIT .
 ```
 
-Resolve the resulting image tag to its digest in Artifact Registry. Export `PROJECT_ID`, `REGION`, `IMAGE` (the full `.../pantrypilot@sha256:...` reference), `SERVICE_ACCOUNT`, `NETWORK`, `SUBNET`, `DATABASE_USERNAME`, `DB_PASSWORD_SECRET`, and `DB_PASSWORD_VERSION`. Set `DATABASE_URL` to `jdbc:postgresql://PRIVATE_IP:5432/pantrypilot?sslmode=require`. Do not put the password in the URL or commit secrets. Then run:
+Resolve the resulting image tag to its digest in Artifact Registry. Export `PROJECT_ID`, `REGION`, `IMAGE` (the full `.../pantrypilot@sha256:...` reference), `SERVICE_ACCOUNT`, `NETWORK`, `SUBNET`, `DATABASE_USERNAME`, `DB_PASSWORD_SECRET`, `DB_PASSWORD_VERSION`, `OPENAI_KEY_SECRET`, and `OPENAI_KEY_VERSION`. Set `DATABASE_URL` to `jdbc:postgresql://PRIVATE_IP:5432/pantrypilot?sslmode=require`. Do not put the password or the API key in the URL or commit secrets. Then run:
 
 ```sh
 ./deploy/deploy.sh

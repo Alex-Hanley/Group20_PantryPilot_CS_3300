@@ -59,4 +59,16 @@ public class HouseholdMember {
 		return role;
 	}
 
+	public UUID getId() {
+		return id;
+	}
+
+	public Long getVersion() {
+		return version;
+	}
+
+	public void setRole(HouseholdRole role) {
+		this.role = role;
+	}
+
 }

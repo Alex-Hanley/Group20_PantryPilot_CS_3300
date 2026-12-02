@@ -16,6 +16,9 @@ const invalidPayloads: Record<string, unknown> = {
   'a negative item quantity': { items: [{ ...item, quantity: -5 }], history: [] },
   'a non-array items field': { items: {}, history: [] },
   'a history entry with a non-string id': { items: [item], history: [{ id: 1, text: 'x', time: 't' }] },
+  'an impossible best-by date': { items: [{ ...item, expiresOn: '2026-02-30' }], history: [] },
+  'a discard event with an unknown reason': { items: [item], history: [], discards: [{ id: 'd1', itemId: '1', itemName: 'Salt',
+    quantity: 1, unit: 'kg', category: '', reason: 'forgot', time: '2026-11-28T12:00:00.000Z' }] },
 };
 
 for (const [label, payload] of Object.entries(invalidPayloads)) {

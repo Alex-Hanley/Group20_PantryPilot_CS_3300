@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -110,6 +111,36 @@ class InventoryServiceTests {
 		assertThatThrownBy(() -> inventory.remove(userId, otherItem))
 			.isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
 		verify(items, never()).delete(any());
+	}
+
+	@Test
+	void discardingPublishesTheHistoryEntryAndTheStructuredDiscard() {
+		Item item = new Item(householdId, "Milk", new BigDecimal("2"), "gal", "Dairy", "Fridge");
+		when(items.findByIdAndHouseholdId(item.getId(), householdId)).thenReturn(Optional.of(item));
+		inventory.discard(userId, item.getId(), new BigDecimal("0.50"), "expired", new BigDecimal("3.456"));
+
+		assertThat(item.getQuantity()).isEqualByComparingTo("1.5");
+		ArgumentCaptor<Object> published = ArgumentCaptor.forClass(Object.class);
+		verify(events, times(2)).publishEvent(published.capture());
+		assertThat(published.getAllValues().getFirst()).isEqualTo(new InventoryChangedEvent(householdId, userId, item.getId(),
+			InventoryAction.DISCARDED, "Discarded 0.5 gal of Milk (Expired)"));
+		ItemDiscardedEvent discarded = (ItemDiscardedEvent) published.getAllValues().get(1);
+		assertThat(discarded.amount()).isEqualByComparingTo("0.5");
+		assertThat(discarded.reason()).isEqualTo(DiscardReason.EXPIRED);
+		assertThat(discarded.cost()).isEqualByComparingTo("3.46");
+		assertThat(discarded.category()).isEqualTo("Dairy");
+	}
+
+	@Test
+	void aDiscardWithAnUnknownReasonChangesNothing() {
+		Item item = rice("1");
+		when(items.findByIdAndHouseholdId(item.getId(), householdId)).thenReturn(Optional.of(item));
+
+		assertThatThrownBy(() -> inventory.discard(userId, item.getId(), BigDecimal.ONE, "dropped", null))
+			.isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+		assertThat(item.getQuantity()).isEqualByComparingTo("1");
+		verify(items, never()).saveAndFlush(any());
+		verify(events, never()).publishEvent(any());
 	}
 
 }
