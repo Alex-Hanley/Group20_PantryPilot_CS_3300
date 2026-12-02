@@ -1,0 +1,16 @@
+.git
+.github
+node_modules
+dist
+coverage
+playwright-report
+test-results
+backend/target
+backend/.mvn/wrapper/maven-wrapper.jar
+docs
+*.log
+.env
+.env.*
+!.env.example
+*.pem
+*.key

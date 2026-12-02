@@ -16,6 +16,19 @@ npm run dev
 
 Open the local URL printed by Vite.
 
+## Run with Docker
+
+Docker Compose builds the frontend and backend into one application image and
+starts PostgreSQL with a persistent local volume:
+
+```sh
+cp .env.example .env
+docker compose up --build
+```
+
+Open `http://localhost:8080`. See [the Docker guide](docs/docker.md) for
+configuration, health checks, troubleshooting, and the containerization design.
+
 ## Backend (in progress)
 
 The Spring Boot API lives in `backend/`. It has accounts, households, and the
