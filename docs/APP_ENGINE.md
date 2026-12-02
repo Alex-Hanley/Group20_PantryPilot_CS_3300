@@ -36,6 +36,8 @@ Missing required configuration fails before the deploy command. There is no fall
 
 PRs run the existing build/unit/browser checks plus deployment-config tests, and Maven verification with PostgreSQL Testcontainers. Reports remain available in Actions after a failure. A successful push to main then runs the deployment job on the self-hosted runner. It rebuilds the frontend and JAR, checks that the JAR contains the frontend index, and calls `gcloud app deploy` with the generated configuration and explicit project. Versions are named from the workflow run and attempt. Deployment promotes the new version, matching LocalLens's behavior. Deployments are serialized without cancellation in the middle of a rollout.
 
+The disk-space health check targets `/tmp`, App Engine Standard’s writable filesystem; checking the read-only application directory otherwise reports DOWN even when the database is healthy.
+
 After deployment, open the service URL shown by gcloud and confirm `/api/health` reports UP. Register, create a household, add and consume an item, reload, and sign out. Verify an item persists through a new deployment. Inventory is in Cloud SQL; sessions are currently in process memory, so restarts and deployments can require signing in again. The one-instance setting does not provide durable sessions. Flyway runs at startup; back up data and review migration compatibility before deploying or rolling back.
 
 To roll back application code, route traffic to a previous App Engine version in the console. Database migrations are not automatically reversed. Stop unused versions when finished to avoid unnecessary charges.

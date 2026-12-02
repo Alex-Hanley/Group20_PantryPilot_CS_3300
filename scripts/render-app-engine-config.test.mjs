@@ -28,6 +28,7 @@ test('generated configuration preserves secrets without printing them', () => {
     const password = text.split('\n').find(line => line.startsWith('  DATABASE_PASSWORD: '));
     assert.equal(JSON.parse(password.slice('  DATABASE_PASSWORD: '.length)), config.DATABASE_PASSWORD);
     assert.match(text, /cloudSqlRefreshStrategy=lazy/);
+    assert.match(text, /MANAGEMENT_HEALTH_DISKSPACE_PATH: "\/tmp"/);
     assert.match(text, /service: "pantrypilot"/);
     assert.equal(statSync(path).mode & 0o777, 0o600);
   });
