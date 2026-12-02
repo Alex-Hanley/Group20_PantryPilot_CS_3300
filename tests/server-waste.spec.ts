@@ -26,6 +26,7 @@ async function mockBackend(page: Page, summaryFor: (params: URLSearchParams) => 
       return route.fulfill({ json: {} });
     }
     if (url.pathname.endsWith('/me')) return route.fulfill({ json: { id: 'u', displayName: 'Sam', household: { id: 'h', name: 'Home' } } });
+    if (url.pathname === '/api/households/current') return route.fulfill({ json: { id: 'h', name: 'Home', role: 'MEMBER', members: [{ userId: 'u', displayName: 'Sam', role: 'MEMBER' }] } });
     if (url.pathname === '/api/activity') return route.fulfill({ json: [] });
     if (url.pathname === '/api/waste/summary') {
       queries.push(url.searchParams);
@@ -33,9 +34,13 @@ async function mockBackend(page: Page, summaryFor: (params: URLSearchParams) => 
       return body ? route.fulfill({ json: body }) : route.fulfill({ status: 500, json: { detail: 'Waste is unavailable.' } });
     }
     if (url.pathname === '/api/waste/goal') return route.fulfill({ json: { monthlyLimit: null, progress: null } });
-    if (url.pathname === '/api/items') return route.fulfill({ json: [milk] });
-    milk = { ...milk, quantity: milk.quantity - request.postDataJSON().amount, version: milk.version + 1 };
-    return route.fulfill({ json: milk });
+    if (url.pathname === '/api/items' && request.method() === 'GET') return route.fulfill({ json: [milk] });
+    if (url.pathname === '/api/items' && request.method() !== 'GET') {
+      const body = request.postDataJSON() as { amount: number };
+      milk = { ...milk, quantity: milk.quantity - body.amount, version: milk.version + 1 };
+      return route.fulfill({ json: milk });
+    }
+    return route.fulfill({ json: [] });
   });
   return queries;
 }
