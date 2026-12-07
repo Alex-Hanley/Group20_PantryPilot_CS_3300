@@ -3,29 +3,790 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="PantryPilot Project 2 report, release scope, verification, and customer delivery links. CS3300 Team 20.">
+<meta name="description" content="PantryPilot Project 2 Report: design, design patterns, AI use, agentic workflow, testing and deployment. CS3300 Team 20.">
 <title>PantryPilot · Project 2 Report · Team 20</title>
 <style>
-:root{color-scheme:light;--ink:#193c32;--muted:#52635e;--paper:#f7f6ef;--line:#d9dfd4;--accent:#b54806}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1080px;margin:auto;padding:48px 24px 70px}.eyebrow{font-size:12px;letter-spacing:.18em;text-transform:uppercase;font-weight:750;color:var(--accent)}h1{font-size:clamp(40px,7vw,72px);letter-spacing:-.055em;line-height:1.05;margin:18px 0}h2{font-size:26px;line-height:1.25;margin:0 0 18px}h3{font-size:19px;margin:24px 0 8px}p{margin:12px 0}.intro{max-width:760px;font-size:20px;color:var(--muted)}a{color:#205b41;text-underline-offset:3px}a:hover{color:var(--accent)}a:focus-visible{outline:3px solid #d67527;outline-offset:4px}.links{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 36px}.links a{padding:10px 16px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-size:15px;font-weight:650}.links a:first-child{background:var(--ink);color:white}section{background:white;border:1px solid var(--line);border-radius:12px;padding:28px;margin:20px 0}nav{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin-bottom:28px}.note{border-left:4px solid #c37727;padding:10px 16px;background:#fff7e9;color:#624315;font-size:15px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:15px}caption{text-align:left;color:var(--muted);padding-bottom:10px}th,td{vertical-align:top;padding:13px 10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:13px}td:first-child{font-weight:650;min-width:170px}.status{font-size:12px;white-space:nowrap;background:#e8f1e8;color:#24502e;padding:3px 8px;border-radius:20px}.partial{background:#fff0d5;color:#804708}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:20px 0}.metric{padding:20px;background:var(--paper);border-radius:8px}.metric strong{display:block;font-size:34px;line-height:1.2}.metric span{color:var(--muted);font-size:14px}.architecture{padding:18px;background:var(--paper);border-radius:8px;font-size:16px}li{margin:8px 0}code{font:14px ui-monospace,SFMono-Regular,monospace;overflow-wrap:anywhere}footer{color:var(--muted);font-size:13px;margin-top:30px}@media(max-width:600px){main{padding:28px 16px}section{padding:20px}.metrics{grid-template-columns:1fr}.intro{font-size:18px}.links a{flex:1 1 45%;text-align:center}th,td{padding:10px 8px}}@media(max-width:600px){#scope table,#scope tbody,#scope tr,#scope td{display:block}#scope thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#scope tr{padding:14px 0;border-bottom:1px solid var(--line)}#scope td{border:0;padding:5px 0;min-width:0}#scope .status{white-space:normal}}@media print{body{background:white;font-size:11pt}main{padding:0}section{break-inside:avoid;border:0;padding:12px 0}nav{display:none}.links a{border:0;padding:0}h1{font-size:36pt}.metrics{grid-template-columns:repeat(3,1fr)}}
+:root{color-scheme:light;--ink:#193c32;--muted:#52635e;--paper:#f7f6ef;--line:#d9dfd4;--accent:#b54806;--good:#24502e;--goodbg:#e8f1e8;--warnbg:#fff0d5;--warn:#804708}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:32px;max-width:1280px;margin:auto;padding:40px 24px 80px}
+#toc{position:sticky;top:20px;align-self:start;max-height:calc(100vh - 40px);overflow:auto;font-size:14px}
+#toc strong{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+#toc ol{margin:0;padding-left:20px}#toc li{margin:4px 0}#toc a{text-decoration:none}
+main{min-width:0}
+.eyebrow{font-size:12px;letter-spacing:.18em;text-transform:uppercase;font-weight:750;color:var(--accent)}
+h1{font-size:clamp(40px,6vw,64px);letter-spacing:-.05em;line-height:1.05;margin:14px 0}
+h2{font-size:28px;line-height:1.25;margin:0 0 16px}h3{font-size:20px;margin:28px 0 8px}h4{font-size:17px;margin:20px 0 6px}
+p{margin:12px 0}.intro{max-width:760px;font-size:20px;color:var(--muted)}
+a{color:#205b41;text-underline-offset:3px}a:hover{color:var(--accent)}a:focus-visible{outline:3px solid #d67527;outline-offset:3px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 28px}.links a{padding:9px 15px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-size:15px;font-weight:650}.links a:first-child{background:var(--ink);color:#fff}
+section{background:#fff;border:1px solid var(--line);border-radius:12px;padding:30px;margin:22px 0;scroll-margin-top:16px}
+.table-wrap{overflow:auto;margin:14px 0}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:15px}
+caption{caption-side:top;text-align:left;color:var(--muted);padding-bottom:10px;font-size:14px}
+th,td{vertical-align:top;padding:10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:13px;background:var(--paper)}
+figure{margin:20px 0;padding:18px;background:var(--paper);border-radius:10px;overflow:auto}
+figcaption{font-size:14px;color:var(--muted);margin-top:10px}
+.label{font-weight:700;color:var(--ink)}
+.status{font-size:12px;white-space:nowrap;background:var(--goodbg);color:var(--good);padding:3px 8px;border-radius:20px;font-weight:650}
+.status.partial{background:var(--warnbg);color:var(--warn)}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:18px 0}
+.metric{padding:16px;background:var(--paper);border-radius:8px}.metric strong{display:block;font-size:30px;line-height:1.2}.metric span{color:var(--muted);font-size:14px}
+.mmf{border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:16px 0}
+.mmf h4{margin-top:0}
+.tw{border:2px dashed #c37727;background:#fff7e9;border-radius:8px;padding:12px 16px;margin:14px 0;color:#624315;font-size:15px}
+.tw::before{content:"TEAM TO WRITE · ";font-weight:800;letter-spacing:.06em;font-size:12px}
+.tw ul{margin:6px 0 0;padding-left:20px}
+.note{border-left:4px solid #c37727;padding:10px 16px;background:#fff7e9;color:#624315;font-size:15px}
+#tw-banner{position:sticky;top:0;z-index:5;background:#c37727;color:#fff;font-weight:700;font-size:14px;padding:8px 16px;text-align:center}
+#tw-banner[hidden]{display:none}
+pre{background:#14261f;color:#e7efe9;padding:14px 16px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.5}
+code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}pre code{font-size:13.5px;overflow-wrap:normal}
+.mermaid{background:#fff;border-radius:8px;padding:10px;text-align:center}
+li{margin:6px 0}
+footer{color:var(--muted);font-size:13px;margin-top:30px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}#toc{position:static;max-height:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}}
+@media(max-width:600px){section{padding:20px}.intro{font-size:18px}th,td{padding:8px 6px}}
+@media print{body{background:#fff;font-size:11pt}.layout{display:block;padding:0}#toc,#tw-banner{display:none}section{border:0;padding:10px 0;break-inside:auto}figure{break-inside:avoid}}
 </style>
 </head>
-<body><main>
-<header><div class="eyebrow">CS3300 · Project 2 · Team 20 · December 2, 2026</div><h1>PantryPilot</h1><p class="intro">Project 2 Report. Shared pantry management, expiry triage, waste tracking, and constraint-checked meal planning for students and households sharing a kitchen.</p>
-<div class="links"><a href="https://pantry-pilot-516323.uc.r.appspot.com/">Open the live app</a><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/releases/tag/v2.0">v2.0 release</a><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/main/docs/INSTALL_GUIDE.md">Install guide</a><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/main/docs/RELEASE_NOTES.md">Release notes</a></div></header>
-<nav aria-label="Report sections"><a href="#overview">Overview</a><a href="#scope">MMF status</a><a href="#engineering">Engineering</a><a href="#verification">Verification</a><a href="#team">Team</a><a href="#limitations">Limitations</a><a href="#evidence">Supporting material</a></nav>
-<section id="overview"><h2>1. Problem and customer workflow</h2><p>Shared households lose track of available food, overlook approaching best-by dates, and plan meals without considering pantry stock. PantryPilot gives members a common inventory and activity history, an urgency queue, and a way to measure the estimated cost of discarded food.</p><p>A customer opens the deployed app, registers, and creates a household or joins with an invitation code. The Pantry section supports inventory, expiry actions and waste goals. The Meal plans section accepts constraints, shows generated proposals and validation results, and requires an explicit approval before a saved draft becomes approved.</p><p>The live URL follows deployments from <code>main</code>. The Git tag <code>v2.0</code> identifies the fixed source snapshot for delivery and the implementation interview.</p></section>
-<section id="scope"><h2>2. Release scope and MMF status</h2><p>The audit below uses the implemented source at <code>92ae95a</code>, followed by delivery documentation. “Complete” refers to the described implemented scope; missing customer workflows are called out explicitly.</p><div class="table-wrap"><table><caption>Six MMFs, including partial delivery</caption><thead><tr><th scope="col">MMF</th><th scope="col">Status</th><th scope="col">Delivered and remaining work</th></tr></thead><tbody>
-<tr><td>1. Trusted pantry inventory</td><td><span class="status">Complete</span></td><td>Shared CRUD, search, custom decimal consumption, restore, activity, PostgreSQL persistence and version conflicts. Changes from other members require refresh.</td></tr>
-<tr><td>2. Expiry triage and action queue</td><td><span class="status">Complete</span></td><td>Best-by dates, urgency statuses, consume/snooze/discard, and shared records. Calendar dates are interpreted in the viewer's local time.</td></tr>
-<tr><td>3. Constraint-safe weekly meal plan</td><td><span class="status">Complete: five-day scope</span></td><td>Five-day proposals, deterministic constraint checks, saved drafts, explicit approval/discard, and a planner screen. The implemented plan covers five days, not seven. Provider access and quota are required.</td></tr>
-<tr><td>4. Shopping-list reconciliation</td><td><span class="status partial">Partial</span></td><td>Persistence, line validation, ingredient contract, and submission tracking exist. There is no integrated shopping screen, plan-to-list reconciliation, pantry subtraction/unit conversion workflow, or purchase application.</td></tr>
-<tr><td>5. Waste analytics and monthly goals</td><td><span class="status">Complete</span></td><td>Discard records, estimated costs, filters, category/reason/month breakdowns, monthly goals, progress, and CSV export. Missing cost estimates remain identified separately.</td></tr>
-<tr><td>6. Shared household collaboration</td><td><span class="status partial">Partial</span></td><td>Registration, invitations, membership/ownership management, shared inventory and activity, comment and assignment APIs. Reusable comment/assignment controls are not mounted in the released screens.</td></tr>
-</tbody></table></div><p class="note">The supplied presentation includes earlier claims about a shopping workflow and comment/assignment demos. Those claims do not establish completed integration. This release status table and the detailed release notes describe what the customer can actually access.</p></section>
-<section id="engineering"><h2>3. Architecture and deployment</h2><div class="architecture" role="img" aria-label="Browser sends requests to a Spring Boot API, which stores household data in PostgreSQL. Meal planning also calls an external provider.">Browser: React / TypeScript → Spring Boot API: Java 21 → PostgreSQL 17<br>Meal planning: API → external provider → deterministic validators → saved household draft</div><p>The backend follows controller, service and repository layers. Flyway owns schema migrations. Session cookies authenticate users; household membership scopes access, and CSRF protection guards mutations. Inventory and activity are stored in PostgreSQL rather than browser storage in the normal account application.</p><ul><li><strong>Observer:</strong> inventory events are recorded by activity and discard listeners.</li><li><strong>Strategy:</strong> meal-plan rules and the expiry policy separate validation/triage decisions from their callers.</li><li><strong>Adapter:</strong> the meal-plan provider interface separates the workflow from the external API implementation.</li></ul><p>App Engine Standard hosts the combined frontend/backend JAR in project <code>pantry-pilot-516323</code>. Cloud SQL stores household data. GitHub Actions runs tests and deploys successful main pushes through a self-hosted laptop runner. The site continues running when that laptop is off; new deployments need it online.</p><h3>Docker</h3><p>The multi-stage Dockerfile builds React with Node, packages Spring Boot with Java/Maven, and runs a smaller non-root Java image. Compose starts that image with PostgreSQL and a persistent named volume. This gives teammates a consistent environment and one startup command. Docker is a local/container deployment option; the active App Engine pipeline deploys a JAR.</p></section>
-<section id="verification"><h2>4. Verification and evidence</h2><div class="metrics"><div class="metric"><strong>86</strong><span>browser tests passed</span></div><div class="metric"><strong>177</strong><span>unit tests passed; 1 expected failure</span></div><div class="metric"><strong>251</strong><span>backend CI tests passed</span></div></div><p>The frontend production build/type check, unit suite, and browser suite were rerun during release preparation. Backend results come from 28 Surefire suites in <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/actions/runs/46935202648">the successful CI run for baseline 92ae95a</a>: zero failures, errors, or skipped tests.</p><p>Browser tests cover local-demo behavior and mocked API flows, including inventory, expiry, waste, household controls and meal planning. Backend integration tests use PostgreSQL Testcontainers to exercise persistence, isolation, permissions and planning behavior. Provider fixtures are not evidence of a successful live generation request with current external-service quota.</p><p>The retained expected failure D-4 concerns floating-point rounding in the local demo. It is documented, not hidden or counted as a repaired bug. The account backend uses exact decimals. Historical testing documents remain linked below but their older counts and feature scope are not the current release results.</p><p>During initial deployment verification, registration, household creation, inventory add/consume, reload persistence, logout/login, secure session cookies, and database health passed against the live app. That smoke test preceded the latest meal-plan and household feature merges; it does not prove every new feature has been manually exercised on GCP.</p></section>
-<section id="team"><h2>5. Team contributions</h2><p>The following ownership summary is supplied in the team's presentation; source history and individual interviews provide the detailed implementation evidence.</p><div class="table-wrap"><table><thead><tr><th scope="col">Team member</th><th scope="col">Reported contribution</th></tr></thead><tbody><tr><td>Alexander Hanley</td><td>Repository setup, inventory UI, account flows, and App Engine CI/CD.</td></tr><tr><td>Calvin DiPrete</td><td>Spring Boot backend/APIs, MMF 2 and 5 frontend, and test leadership.</td></tr><tr><td>Sean Yan</td><td>Meal-plan models, validators, provider adapter, planning workflow and planner screen.</td></tr><tr><td>Youso Lee</td><td>Server-side expiry, discards, waste summaries/goals, and defects D-1 to D-3.</td></tr><tr><td>Obinnam Nwosu</td><td>Shopping-list persistence and pantry unit tests.</td></tr><tr><td>Austin Renz</td><td>Invitations, members, permissions, comments and black-box testing.</td></tr></tbody></table></div></section>
-<section id="limitations"><h2>6. Limitations and delivery decisions</h2><p>Shopping reconciliation and screen-integrated comments/assignments remain partial. Sessions live in memory and may end on deployment or restart. Shared changes require refresh. Meal generation can fail when the provider is unavailable, has no quota, or returns an invalid proposal. Waste costs are user estimates.</p><p>These limitations are part of the delivered release, not installation errors. Customers should consult the <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/main/docs/RELEASE_NOTES.md">release notes</a> before evaluating promised functionality. No claim is made here that extra-credit points are earned automatically; grading depends on the instruction team's criteria and demonstrated behavior.</p><p>Credentials stay in ignored local environment files or protected deployment settings. The source release must not contain real API keys, passwords or service-account credentials. Install/build/run instructions and common failures are documented in the linked install guide.</p></section>
-<section id="evidence"><h2>7. Supporting material</h2><ul><li><a href="Presentation_Project2_Team20.pdf">Team presentation (original four-page PDF)</a> — preserved as supplied; see the scope correction above.</li><li><a href="Group_20_Project2_Testing.pdf">Historical testing report</a> — earlier milestone evidence.</li><li><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300">Source repository</a> — implementation and review history.</li><li><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/main/docs/meal-plan-contract.md">Meal-plan contract</a> — implemented model and intended shopping integration.</li></ul><p>This web report combines the supplied presentation's project/team context with a release-source audit. It is not a relabeling of the slide deck as a full written report.</p></section>
-<footer>PantryPilot · Team 20 · Project 2 delivery · Feature baseline 92ae95a · Final source identified by tag v2.0.</footer>
-</main></body></html>
+<body>
+<div id="tw-banner" hidden></div>
+<div class="layout">
+<nav id="toc" aria-label="Table of contents"><strong>Contents</strong><ol>
+<li><a href="#intro">Introduction and Background</a></li>
+<li><a href="#tech">Technologies and Tool Rationale</a></li>
+<li><a href="#requirements">Requirements and MMFs</a></li>
+<li><a href="#architecture">Architecture and Design</a></li>
+<li><a href="#patterns">Design Patterns</a></li>
+<li><a href="#ai">AI-Assisted Implementation and Agentic Workflow</a></li>
+<li><a href="#testing">Testing Strategy, Execution and AI Tool Analysis</a></li>
+<li><a href="#deployment">Deployment and Delivery</a></li>
+<li><a href="#challenges">Challenges and Innovations</a></li>
+<li><a href="#outcomes">Project Outcomes and Evaluation</a></li>
+<li><a href="#future">Future Directions</a></li>
+<li><a href="#team">Team Contributions and Presentation</a></li>
+</ol><p><a href="#extra">Extra Credit</a><br><a href="#figures">List of figures and tables</a></p></nav>
+
+<main>
+<header>
+<div class="eyebrow">CS3300 · Project 2 Report · Team 20 · December 2026</div>
+<h1>PantryPilot</h1>
+<p class="intro">Shared pantry management, expiry triage, waste tracking and constraint-checked meal planning for students and households sharing a kitchen.</p>
+<div class="links">
+<a href="https://pantry-pilot-516323.uc.r.appspot.com/">Open the live app</a>
+<a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300">GitHub repository</a>
+<a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/releases/tag/v2.0">v2.0 release</a>
+<a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/docs/RELEASE_NOTES.md">Release notes</a>
+<a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/docs/INSTALL_GUIDE.md">Install guide</a>
+</div>
+<p class="note">All source links point to the <code>v2.0</code> tag (<code>f9a16cb</code>), so they stay stable after later merges. The live site follows <code>main</code>.</p>
+</header>
+
+<!-- ============================================================ 1 -->
+<section id="intro">
+<h2>1. Introduction and Background</h2>
+
+<h3>1.1 Objectives, target users and problem</h3>
+<p>Shared households lose track of the food they have, miss best-by dates, and plan meals without checking what is already in the pantry. PantryPilot gives every member of a household one shared inventory with an activity history, an urgency queue for items close to expiry, a record of discarded food and its estimated cost, and AI-generated meal plans that are checked against the household's constraints before anyone can approve them.</p>
+<p><span class="label">Target users:</span> students, roommates and small households who share one kitchen.</p>
+<p><span class="label">Project objectives:</span></p>
+<ul>
+<li>Deliver four core MMFs end to end (MMF 1, 2, 5 and 6) on Google Cloud, plus two further MMFs (3 and 4).</li>
+<li>Keep household data private: every request is limited to the caller's own household.</li>
+<li>Use AI for both implementation and testing, and compare AI-assisted testing against traditional testing with metrics.</li>
+<li>Ship with CI/CD, containerization and customer-facing install and release documentation.</li>
+</ul>
+
+<h3>1.2 Context and significance</h3>
+<div class="tw">Explain in your own words why this problem matters (food waste, shared-kitchen friction, student budgets) and why it suits a CS3300 team project. Cite any statistic you use.</div>
+
+<h3>1.3 Scope and project management approach</h3>
+<p>The scope is six MMFs (<a href="#requirements">Section 3</a>). The repository history shows how the work was run:</p>
+<div class="table-wrap"><table>
+<caption>Table 1. Project management practices and their evidence in the repository</caption>
+<thead><tr><th>Practice</th><th>What we did</th><th>Evidence</th></tr></thead>
+<tbody>
+<tr><td>Branching strategy</td><td>Short-lived branches off <code>main</code> named by type (<code>feature/</code>, <code>fix/</code>, <code>docs/</code>). Every change reached <code>main</code> through a pull request. Dependent work was split into stacked PRs, each retargeted to <code>main</code> before merging.</td><td><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pulls?q=is%3Apr+is%3Amerged">Merged PRs</a>; stacked meal-plan PRs <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/22">#22</a>–<a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/25">#25</a></td></tr>
+<tr><td>Code review</td><td>Most PRs were reviewed and merged by a teammate other than the author.</td><td>e.g. <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/11">#11</a>–<a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/14">#14</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/44">#44</a></td></tr>
+<tr><td>Continuous integration</td><td>Every PR ran the frontend build, unit tests, browser tests and the PostgreSQL-backed backend tests.</td><td><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/.github/workflows/ci.yml"><code>ci.yml</code></a></td></tr>
+<tr><td>Sprints / milestones</td><td>Nov 15: inventory starter (MMF 1). Nov 22: testing milestone and defect fixes D-1 to D-3. Nov 29–30: backend, accounts, expiry, waste and meal-plan integration. Dec 1–2: deployment, Docker and the v2.0 release.</td><td><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commits/v2.0">Commit history</a></td></tr>
+<tr><td>Task tracking and meetings</td><td class="tw" style="margin:0">Describe your task board (GitHub Issues/Projects, Trello, group chat), meeting cadence and how work was assigned.</td><td>Add link</td></tr>
+</tbody></table></div>
+
+<h3>1.4 Related work</h3>
+<div class="tw">Compare PantryPilot with 2–4 existing apps or approaches (pantry trackers, meal planners, food-waste apps, shared-expense or shared-list apps). For each, state one way PantryPilot is similar and one way it differs. Shared households, deterministic validation of AI plans and waste-cost goals are good points of difference to test. Only state features you have checked on the product's own site.</div>
+</section>
+
+<!-- ============================================================ 2 -->
+<section id="tech">
+<h2>2. Software Technologies and Tool Rationale</h2>
+<h3>2.1 Technologies, frameworks and services</h3>
+<div class="table-wrap"><table>
+<caption>Table 2. Technology stack (versions from <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/package.json"><code>package.json</code></a> and <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/pom.xml"><code>pom.xml</code></a>)</caption>
+<thead><tr><th>Technology</th><th>Purpose</th><th>Why we chose it</th><th>Where used</th></tr></thead>
+<tbody>
+<tr><td>React 19 + TypeScript 7</td><td>Single-page UI</td><td>Component model for the pantry, queue, waste and planner screens; static types catch API-shape mistakes at build time.</td><td><code>src/*.tsx</code></td></tr>
+<tr><td>Vite 8</td><td>Dev server and production bundle</td><td>Fast reloads in development; builds static files that Spring Boot serves from the same origin.</td><td><code>vite.config.ts</code></td></tr>
+<tr><td>Java 21 + Spring Boot 4.1 (Web MVC, Security, Data JPA, Validation, Actuator)</td><td>REST API, authentication, persistence</td><td>Session authentication, CSRF protection, transactions and bean validation come with the framework, so the team wrote business rules rather than infrastructure.</td><td><code>backend/</code></td></tr>
+<tr><td>PostgreSQL 17 (Cloud SQL in production)</td><td>Household data store</td><td>Relational data with foreign keys between users, households, items and discards; exact <code>NUMERIC</code> decimals for quantities and costs.</td><td><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/tree/v2.0/backend/src/main/resources/db/migration">migrations</a></td></tr>
+<tr><td>Flyway</td><td>Schema migrations</td><td>Versioned SQL scripts (V1–V13) applied on startup, so every environment has the same schema.</td><td><code>db/migration/</code></td></tr>
+<tr><td>Cloud SQL Java socket factory</td><td>App Engine → Cloud SQL connection</td><td>Connects by instance name with IAM-managed TLS instead of IP allow-lists.</td><td><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/scripts/render-app-engine-config.mjs"><code>render-app-engine-config.mjs</code></a></td></tr>
+<tr><td>OpenAI API (default <code>gpt-4o-mini</code>)</td><td>Meal-plan generation (MMF 3)</td><td>Structured JSON output that the validators can check; the model is configurable through <code>OPENAI_MODEL</code>.</td><td><code>mealplan/ai/</code></td></tr>
+<tr><td>Google App Engine Standard (java21)</td><td>Production hosting</td><td>Managed runtime that runs a single JAR and integrates with Cloud SQL; the team already deployed LocalLens (Project 1) this way.</td><td><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/app.yaml"><code>app.yaml</code></a></td></tr>
+<tr><td>GitHub Actions</td><td>CI/CD</td><td>Runs tests on every PR and deploys successful pushes to <code>main</code>.</td><td><code>.github/workflows/ci.yml</code></td></tr>
+<tr><td>Docker + Compose</td><td>Reproducible local stack</td><td>One command starts the app and PostgreSQL with the same build steps as production.</td><td><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/Dockerfile"><code>Dockerfile</code></a>, <code>docker-compose.yml</code></td></tr>
+<tr><td>Vitest 5 + V8 coverage</td><td>Unit tests and coverage</td><td>Runs TypeScript directly and reports statement/branch/function/line coverage.</td><td><code>src/*.test.ts</code></td></tr>
+<tr><td>Playwright 1.65</td><td>Browser (system) tests</td><td>Drives Chromium through real user journeys; API responses can be mocked per test.</td><td><code>tests/*.spec.ts</code></td></tr>
+<tr><td>JUnit 5 + Testcontainers</td><td>Backend unit and integration tests</td><td>Integration tests run against a real PostgreSQL container rather than an in-memory substitute.</td><td><code>backend/src/test/</code></td></tr>
+</tbody></table></div>
+<div class="tw">Check each "Why we chose it" entry and rewrite any that do not match your team's actual reasons, including alternatives you rejected.</div>
+
+<h3>2.2 AI tools and why we chose them</h3>
+<div class="table-wrap"><table>
+<caption>Table 3. AI tools used across the project</caption>
+<thead><tr><th>Tool</th><th>Purpose</th><th>Where used</th></tr></thead>
+<tbody>
+<tr><td>Claude Code (team proxy)</td><td>Implementation, white-box test generation, branch inspection</td><td><code>src/pantry.ai.test.ts</code>, <code>restore.spec.ts</code>, <code>load.spec.ts</code>, backend features</td></tr>
+<tr><td>ChatGPT (GPT-4o)</td><td>Black-box equivalence partitions and adversarial inputs</td><td>BB test design (<a href="Group_20_Project2_Testing.pdf">testing report</a> §4.1)</td></tr>
+<tr><td>Cursor</td><td>Editor-integrated changes during integration</td><td>Commits <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/a610a64">a610a64</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/2bed4a5">2bed4a5</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/b42c4b6">b42c4b6</a> (co-authored trailer)</td></tr>
+<tr><td>OpenAI API coding agent</td><td>Bounded agentic workflow (custom-quantity consumption, MMF 1)</td><td>PR <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/2">#2</a></td></tr>
+<tr><td>OpenAI API (runtime)</td><td>Product feature: meal-plan generation</td><td><code>OpenAiMealPlanProvider</code></td></tr>
+</tbody></table></div>
+<div class="tw">For each AI tool, say why you picked it and what you changed from Project 1 (LocalLens): which tools you kept, dropped or added, and why.</div>
+</section>
+
+<!-- ============================================================ 3 -->
+<section id="requirements">
+<h2>3. Requirements and MMFs</h2>
+<h3>3.1 Functional requirements</h3>
+<div class="table-wrap"><table>
+<caption>Table 4. Functional requirements and the MMF that delivers each</caption>
+<thead><tr><th>ID</th><th>Requirement</th><th>MMF</th></tr></thead>
+<tbody>
+<tr><td>FR-1</td><td>Users register, log in and log out; sessions are kept server-side.</td><td>6</td></tr>
+<tr><td>FR-2</td><td>A user creates a household or joins one with an invitation code; owners manage members and can transfer ownership.</td><td>6</td></tr>
+<tr><td>FR-3</td><td>Members add, edit, search, remove, consume (decimal amounts) and restore pantry items; every change appears in a shared activity history.</td><td>1</td></tr>
+<tr><td>FR-4</td><td>Items carry optional best-by dates and are grouped as Expired, Use now, Use soon or Stable; urgent items appear in an action queue.</td><td>2</td></tr>
+<tr><td>FR-5</td><td>From the queue, members consume, snooze or discard an item.</td><td>2</td></tr>
+<tr><td>FR-6</td><td>Each discard records amount, reason, category and an optional estimated cost.</td><td>5</td></tr>
+<tr><td>FR-7</td><td>Members filter waste by date, category and reason, see breakdowns, set a monthly cost goal and export CSV.</td><td>5</td></tr>
+<tr><td>FR-8</td><td>Members request a five-day meal plan with servings, meal types, prep-time limit, exclusions and cuisine preference; invalid AI output is reported, valid plans are saved as drafts and must be explicitly approved.</td><td>3</td></tr>
+<tr><td>FR-9</td><td>Approved plans produce a shopping list reconciled against pantry stock.</td><td>4 (partial)</td></tr>
+</tbody></table></div>
+
+<h3>3.2 Non-functional requirements</h3>
+<div class="table-wrap"><table>
+<caption>Table 5. Non-functional requirements and how they are enforced</caption>
+<thead><tr><th>ID</th><th>Requirement</th><th>How it is met</th></tr></thead>
+<tbody>
+<tr><td>NFR-1 Security</td><td>Users can only reach their own household's data.</td><td>Every query is scoped by household; items from another household return 404, not 403 (<a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/inventory/InventoryService.java"><code>InventoryService.find</code></a>). HttpOnly session cookie and SPA CSRF tokens (<a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/auth/SecurityConfig.java"><code>SecurityConfig</code></a>). Tested in <code>HouseholdIsolationIntegrationTests</code>.</td></tr>
+<tr><td>NFR-2 Data integrity</td><td>No lost or partial updates.</td><td>Exact <code>BigDecimal</code> arithmetic; a discard, its activity entry and its waste record commit in one transaction; version checks reject stale edits.</td></tr>
+<tr><td>NFR-3 Bounded AI cost and latency</td><td>One plan request cannot loop on the model.</td><td>At most 2 provider calls (<code>MAX_ATTEMPTS</code>) and a 45 s timeout (<code>OPENAI_TIMEOUT</code>).</td></tr>
+<tr><td>NFR-4 AI safety</td><td>AI output is never trusted unchecked.</td><td>Deterministic <code>MealPlanValidator</code> runs on every proposal; plans need human approval.</td></tr>
+<tr><td>NFR-5 Secrets</td><td>No credentials in source control.</td><td>GitHub Actions secrets, ignored <code>.env</code> files, and config rendered to a temporary file at deploy time (<a href="#deployment">Section 8</a>).</td></tr>
+<tr><td>NFR-6 Maintainability and testability</td><td>Changes are verified automatically.</td><td>CI on every PR; frontend logic coverage 99%+ (<a href="#testing">Section 7</a>).</td></tr>
+<tr><td>NFR-7 Accessibility</td><td>Usable with keyboard and screen readers.</td><td>Labelled form controls and <code>role="alert"</code> errors, which the Playwright tests locate by role and label.</td></tr>
+</tbody></table></div>
+
+<h3>3.3 MMFs</h3>
+<p class="note">User stories and acceptance criteria below are written from the delivered behavior and tests. Replace them with your proposal's exact wording if it differs.</p>
+
+<div class="mmf"><h4>MMF 1: Trusted pantry inventory <span class="status">Complete</span></h4>
+<p><span class="label">User story:</span> As a household member, I want one shared inventory that everyone can update, so that we all know what food we have.</p>
+<p><span class="label">Acceptance criteria:</span></p><ul>
+<li>Members can add, edit, search and remove items; data persists in PostgreSQL across reloads and devices.</li>
+<li>Consuming a decimal amount is rejected if it is zero, negative, non-numeric or more than the stock.</li>
+<li>Every change is listed in the household activity history with the member's name.</li>
+<li>An edit based on a stale version is rejected, and the draft is kept.</li></ul>
+<p><span class="label">Evidence:</span> PRs <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/2">#2</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/16">#16</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/18">#18</a>; tests <code>InventoryApiTests</code>, <code>StockRulesTests</code>, <code>server-inventory.spec.ts</code>.</p></div>
+
+<div class="mmf"><h4>MMF 2: Expiry triage and action queue <span class="status">Complete</span></h4>
+<p><span class="label">User story:</span> As a household member, I want items close to their best-by date pulled into one queue, so that we use them before they go bad.</p>
+<ul>
+<li>Items with a best-by date are labelled Expired (&lt;0 days), Use now (≤2 days), Use soon (≤7 days) or Stable.</li>
+<li>Expired, Use now and Use soon items each appear once in the queue, sorted by days left.</li>
+<li>Snooze hides an item until the chosen date; consume and discard update stock for everyone.</li></ul>
+<p><span class="label">Evidence:</span> PRs <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/11">#11</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/12">#12</a>; commit <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/14b76c2">14b76c2</a>; tests <code>ExpiryApiTests</code>, <code>ItemExpiryTests</code>, <code>queue.spec.ts</code>, <code>server-expiry.spec.ts</code>.</p></div>
+
+<div class="mmf"><h4>MMF 3: Constraint-safe weekly meal plan <span class="status">Complete (five-day scope)</span></h4>
+<p><span class="label">User story:</span> As a household member, I want an AI-proposed meal plan that respects our servings, meal types, prep time and excluded foods, so that I can plan the week without checking every recipe myself.</p>
+<ul>
+<li>A request produces a five-day plan with each requested meal exactly once per day.</li>
+<li>Plans that violate servings, prep time, exclusions or structure are repaired once, then reported with their violations.</li>
+<li>Valid plans are saved as drafts and become approved only after an explicit approval.</li>
+<li>Provider failures (no key, timeout, quota) show an error and allow a retry.</li></ul>
+<p><span class="label">Evidence:</span> PRs <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/22">#22</a>–<a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/25">#25</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/44">#44</a>; tests <code>MealPlanValidatorTests</code>, <code>MealPlanningWorkflowTests</code>, <code>meal-plans.spec.ts</code>. Scope change: seven days reduced to five.</p></div>
+
+<div class="mmf"><h4>MMF 4: Shopping-list reconciliation <span class="status partial">Partial</span></h4>
+<p><span class="label">User story:</span> As a household member, I want an approved meal plan turned into a shopping list minus what we already have, so that we only buy what we need.</p>
+<ul>
+<li>Delivered: household-scoped shopping list and line persistence with validation, the plan ingredient contract, and shopping-item assignment APIs.</li>
+<li>Not delivered: a shopping screen, plan-to-list reconciliation with pantry subtraction and unit conversion, and adding purchases to the pantry.</li></ul>
+<p><span class="label">Evidence:</span> <code>shopping/</code> package, migration V5, <code>ShoppingListPersistenceTests</code>, <code>ShoppingItemApiTests</code>.</p></div>
+
+<div class="mmf"><h4>MMF 5: Waste analytics and monthly goals <span class="status">Complete</span></h4>
+<p><span class="label">User story:</span> As a household member, I want to see what food we throw away and what it costs, so that we can set and track a monthly waste goal.</p>
+<ul>
+<li>Each discard stores the amount, reason, category and an optional cost; discards without a cost are listed separately and excluded from totals.</li>
+<li>Waste can be filtered by date, category and reason, with breakdowns by month, category and reason.</li>
+<li>A household can set, change or remove a monthly cost goal and see progress; changes appear in activity.</li>
+<li>The filtered records export as CSV.</li></ul>
+<p><span class="label">Evidence:</span> PRs <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/13">#13</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/14">#14</a>; commits <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/d7b1429">d7b1429</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/c8be5e2">c8be5e2</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/302d587">302d587</a>; tests <code>DiscardApiTests</code>, <code>WasteApiTests</code>, <code>WasteGoalApiTests</code>, <code>server-waste.spec.ts</code>.</p></div>
+
+<div class="mmf"><h4>MMF 6: Shared household collaboration <span class="status partial">Partial</span></h4>
+<p><span class="label">User story:</span> As a household owner, I want to invite roommates and manage members, so that we share one pantry while keeping it private from everyone else.</p>
+<ul>
+<li>Delivered: accounts, invitation codes, joining, member removal, ownership transfer, household isolation, shared inventory and activity, comment and assignment APIs.</li>
+<li>Not delivered: the comment and assignment controls (<code>CommentThread</code>, <code>ShoppingAssignment</code>) are not mounted in the released screens.</li></ul>
+<p><span class="label">Evidence:</span> PRs <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/17">#17</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/40">#40</a>; tests <code>HouseholdInviteApiTests</code>, <code>HouseholdMemberApiTests</code>, <code>HouseholdIsolationIntegrationTests</code>, <code>household.spec.ts</code>.</p></div>
+
+<h3>3.4 Prioritization and scope changes</h3>
+<ul>
+<li>MMF 1, 2, 5 and 6 were treated as core and demonstrated; MMF 3 and 4 were extra.</li>
+<li>The meal plan was reduced from seven days to five.</li>
+<li>The browser-only (localStorage) pantry from the starter milestone was replaced with PostgreSQL behind a household-scoped API.</li>
+<li>MMF 4 reconciliation and the MMF 6 comment/assignment screens were left partial at release.</li>
+</ul>
+<div class="tw">Explain how you identified and ranked requirements (for example customer value vs. dependency order), and why each scope change above was made.</div>
+</section>
+
+<!-- ============================================================ 4 -->
+<section id="architecture">
+<h2>4. Architecture and Design</h2>
+<h3>4.1 System architecture</h3>
+<figure>
+<pre class="mermaid">
+flowchart LR
+  U([Household member]) --> B
+  subgraph Browser
+    B[React 19 + TypeScript SPA<br/>ServerPantry · ServerWaste · MealPlanner · HouseholdManagement]
+  end
+  B -- "HTTPS /api/* JSON<br/>session cookie + XSRF token" --> SEC
+  subgraph API["Spring Boot 4 API (Java 21, one JAR also serving the SPA)"]
+    SEC[Spring Security<br/>sessions · CSRF] --> C[Controllers<br/>Item · Waste · MealPlan · Household · Auth]
+    C --> S[Services<br/>Inventory · Waste · MealPlan · Household]
+    S -- "publish events" --> L[Listeners<br/>ActivityLogListener · DiscardRecorder]
+    S --> R[Spring Data JPA repositories]
+    L --> R
+    S --> W[MealPlanningWorkflow<br/>propose → validate → repair]
+    W --> V[MealPlanValidator<br/>PlanRule strategies]
+    W --> P[[MealPlanProvider port]]
+  end
+  R -- "JDBC (Flyway V1–V13)" --> DB[(PostgreSQL 17<br/>Cloud SQL)]
+  P -- "HTTPS JSON" --> AI[(OpenAI API)]
+</pre>
+<figcaption>Figure 1. System architecture: frontend, layered backend, data store and external AI service.</figcaption>
+</figure>
+<p>The browser loads the React app from the same Spring Boot JAR that serves <code>/api</code>, so cookies and CSRF tokens stay on one origin. Controllers handle HTTP and validation, services hold the business rules and transactions, and repositories handle persistence. Services publish domain events, and listeners in other packages record activity and waste without the inventory code depending on them. The meal-plan workflow reaches OpenAI only through the <code>MealPlanProvider</code> interface.</p>
+
+<h3>4.2 Deployment on Google Cloud</h3>
+<figure>
+<pre class="mermaid">
+flowchart TB
+  dev([Developer]) -- "git push / PR" --> GH[GitHub repository]
+  GH --> CI
+  subgraph CI["GitHub Actions"]
+    FE["frontend job (ubuntu)<br/>build · Vitest · Playwright"]
+    BE["backend job (ubuntu)<br/>mvn verify · Testcontainers PostgreSQL"]
+    DEP["deploy job (self-hosted runner)<br/>npm build → copy dist into JAR → mvn package<br/>render app.deploy.yaml from vars + secrets"]
+    FE --> DEP
+    BE --> DEP
+  end
+  SECR[[GitHub secrets<br/>DATABASE_PASSWORD · OPENAI_API_KEY]] -.-> DEP
+  DEP -- "gcloud app deploy" --> GAE
+  subgraph GCP["Google Cloud project pantry-pilot-516323"]
+    GAE["App Engine Standard<br/>runtime java21 · service pantrypilot<br/>F2 · max 1 instance"]
+    SQL[(Cloud SQL<br/>PostgreSQL 17)]
+    GAE -- "Cloud SQL socket factory" --> SQL
+  end
+  user([Browser]) -- "HTTPS" --> GAE
+  GAE -- "HTTPS" --> OAI[(OpenAI API)]
+</pre>
+<figcaption>Figure 2. Deployment diagram: CI/CD pipeline and runtime services on Google Cloud.</figcaption>
+</figure>
+
+<h3>4.3 Sequence diagram: discarding an item (MMF 2 → MMF 5)</h3>
+<figure>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor M as Member
+  participant UI as ServerPantry.tsx
+  participant SEC as Spring Security
+  participant IC as ItemController
+  participant IS as InventoryService
+  participant IR as ItemRepository
+  participant AL as ActivityLogListener
+  participant DR as DiscardRecorder
+  participant DB as PostgreSQL
+  M-&gt;&gt;UI: Discard… (amount, reason, cost)
+  UI-&gt;&gt;UI: checkDiscard / checkCost (client validation)
+  UI-&gt;&gt;SEC: POST /api/items/{id}/discard + X-XSRF-TOKEN
+  SEC-&gt;&gt;IC: authenticated CurrentUser
+  IC-&gt;&gt;IS: discard(userId, itemId, amount, reason, cost)
+  Note over IS,DB: one @Transactional boundary
+  IS-&gt;&gt;IR: findByIdAndHouseholdId(itemId, householdId)
+  IR-&gt;&gt;DB: SELECT item
+  DB--&gt;&gt;IR: item (or empty → 404)
+  IS-&gt;&gt;IS: StockRules.discard() · checkCost()
+  IS-&gt;&gt;IR: saveAndFlush(item)
+  IR-&gt;&gt;DB: UPDATE items (version check)
+  IS-)AL: InventoryChangedEvent(DISCARDED)
+  AL-&gt;&gt;DB: INSERT activity_events
+  IS-)DR: ItemDiscardedEvent
+  DR-&gt;&gt;DB: INSERT discards
+  IS--&gt;&gt;IC: Item
+  IC--&gt;&gt;UI: 200 ItemResponse
+  UI--&gt;&gt;M: updated stock, queue and waste data
+</pre>
+<figcaption>Figure 3. UML sequence diagram for a discard, from the UI to the data store. Code: <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/src/ServerPantry.tsx"><code>ServerPantry.tsx</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/inventory/ItemController.java"><code>ItemController</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/inventory/InventoryService.java"><code>InventoryService</code></a>.</figcaption>
+</figure>
+<p>The listeners use plain <code>@EventListener</code>, so they run synchronously inside the service's transaction. If any insert fails, the stock change, the activity entry and the discard record are all rolled back.</p>
+
+<h3>4.4 Key design decisions</h3>
+<div class="table-wrap"><table>
+<caption>Table 6. Design decisions, alternatives and their impact</caption>
+<thead><tr><th>Decision</th><th>Alternatives considered</th><th>Impact</th></tr></thead>
+<tbody>
+<tr><td>Serve the SPA from the Spring Boot JAR (one origin)</td><td>Separate static hosting with CORS</td><td>No CORS setup; cookies and CSRF work without cross-site settings; one deployable artifact.</td></tr>
+<tr><td>Server-side sessions (HttpOnly cookie) + CSRF</td><td>JWT in browser storage</td><td>Tokens are not readable by scripts. Sessions live in memory, so a deploy or restart signs users out (release note 4).</td></tr>
+<tr><td>PostgreSQL + Flyway migrations</td><td>Keep localStorage; JPA <code>ddl-auto</code></td><td>Shared, durable household data with a reviewable schema history. Parallel branches caused migration number clashes (renumbered to V10–V13).</td></tr>
+<tr><td>Domain events for activity and waste</td><td>Inventory service calls the activity and waste code directly</td><td>Inventory does not depend on waste or activity. Ordering and failure behavior are less visible in the code.</td></tr>
+<tr><td>Validate every AI plan deterministically, bounded to 2 calls</td><td>Trust model output; unbounded retries</td><td>Invalid plans never reach the household; cost and latency per request are capped.</td></tr>
+<tr><td>App Engine Standard for production</td><td>Cloud Run container (documented in <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/deploy/README.md"><code>deploy/</code></a>)</td><td>Reused the Project 1 pipeline; JAR deploy rather than container deploy.</td></tr>
+</tbody></table></div>
+<div class="tw">For each decision, add the reasoning your team actually used and whether you would make the same choice again.</div>
+</section>
+
+<!-- ============================================================ 5 -->
+<section id="patterns">
+<h2>5. Design Patterns</h2>
+
+<h3>5.1 Observer: inventory events</h3>
+<p><span class="label">Problem:</span> an inventory change must update the activity history and, for discards, the waste records. Calling those modules directly would make inventory depend on every feature that cares about stock.</p>
+<p><span class="label">Solution:</span> <code>InventoryService</code>, <code>WasteService</code> and <code>MealPlanService</code> publish immutable event records through Spring's <code>ApplicationEventPublisher</code>. <code>ActivityLogListener</code> and <code>DiscardRecorder</code> subscribe with <code>@EventListener</code>.</p>
+<figure>
+<pre class="mermaid">
+classDiagram
+  direction LR
+  class ApplicationEventPublisher {
+    &lt;&lt;interface&gt;&gt;
+    +publishEvent(Object event)
+  }
+  class InventoryService {
+    -ApplicationEventPublisher events
+    +discard(userId, itemId, amount, reason, cost) Item
+    -publish(userId, item, action, message)
+  }
+  class InventoryChangedEvent {
+    &lt;&lt;record&gt;&gt;
+    householdId
+    actorUserId
+    itemId
+    action
+    message
+  }
+  class ItemDiscardedEvent {
+    &lt;&lt;record&gt;&gt;
+    householdId
+    itemName
+    amount
+    reason
+    cost
+  }
+  class ActivityLogListener {
+    +onInventoryChanged(InventoryChangedEvent)
+    +onWasteGoalChanged(WasteGoalChangedEvent)
+    +onMealPlanChanged(MealPlanChangedEvent)
+  }
+  class DiscardRecorder {
+    +onItemDiscarded(ItemDiscardedEvent)
+  }
+  InventoryService --> ApplicationEventPublisher : publishes via
+  InventoryService ..> InventoryChangedEvent : creates
+  InventoryService ..> ItemDiscardedEvent : creates
+  ApplicationEventPublisher ..> ActivityLogListener : notifies
+  ApplicationEventPublisher ..> DiscardRecorder : notifies
+</pre>
+<figcaption>Figure 4. Observer pattern participants.</figcaption>
+</figure>
+<pre><code>// DiscardRecorder.java (waste package): subscriber
+@EventListener
+void onItemDiscarded(ItemDiscardedEvent event) {
+    discards.save(new Discard(event, Instant.now()));
+}</code></pre>
+<p><span class="label">Code:</span> <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/activity/ActivityLogListener.java"><code>ActivityLogListener.java</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/waste/DiscardRecorder.java"><code>DiscardRecorder.java</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/inventory/InventoryChangedEvent.java"><code>InventoryChangedEvent.java</code></a>.</p>
+<p><span class="label">Impact:</span> waste analytics (MMF 5) was added without changing the publisher's dependencies, and both listener classes are package-private. Drawbacks: the flow from a service to its listeners is not visible from the service code, and because the listeners run in the same transaction, a failing listener rolls back the user's action.</p>
+<div class="tw">Add your own evaluation of the Observer pattern: why you chose it over direct calls, and whether the extensibility gain outweighed the drawbacks above in practice.</div>
+
+<h3>5.2 Strategy: meal-plan rules and expiry policy</h3>
+<p><span class="label">Problem:</span> an AI plan must pass several independent constraints (structure, recipe details, servings, prep time, exclusions), and the rules change as requirements change. A single large validation method would be hard to test and extend.</p>
+<p><span class="label">Solution:</span> each constraint implements <code>PlanRule</code>; <code>MealPlanValidator</code> runs the list and merges the violations. The frontend applies the same idea to expiry: <code>ExpiryPolicy</code> is a function type, and <code>triage()</code> accepts any policy.</p>
+<figure>
+<pre class="mermaid">
+classDiagram
+  direction TB
+  class MealPlanValidator {
+    -List~PlanRule~ rules
+    +validate(request, plan) List~Violation~
+  }
+  class PlanRule {
+    &lt;&lt;interface&gt;&gt;
+    +check(request, plan) List~Violation~
+  }
+  class StructureRule
+  class RecipeDetailsRule
+  class ServingsRule
+  class PrepTimeRule
+  class ExclusionRule
+  class MealPlanningWorkflow
+  MealPlanningWorkflow --> MealPlanValidator : uses
+  MealPlanValidator o-- "1..*" PlanRule
+  PlanRule <|.. StructureRule
+  PlanRule <|.. RecipeDetailsRule
+  PlanRule <|.. ServingsRule
+  PlanRule <|.. PrepTimeRule
+  PlanRule <|.. ExclusionRule
+</pre>
+<figcaption>Figure 5. Strategy pattern participants (backend). The frontend <code>ExpiryPolicy</code> in <code>src/pantry.ts</code> follows the same shape.</figcaption>
+</figure>
+<pre><code>// MealPlanValidator.java
+public List&lt;Violation&gt; validate(MealPlanRequest request, MealPlan plan) {
+    if (plan == null) return List.of(new Violation("plan", "is missing"));
+    return rules.stream().flatMap(rule -&gt; rule.check(request, plan).stream()).toList();
+}
+
+// src/pantry.ts
+export type ExpiryPolicy = (daysLeft: number) =&gt; ExpiryStatus;
+export const defaultExpiryPolicy = thresholdPolicy(2, 7);</code></pre>
+<p><span class="label">Code:</span> <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/mealplan/validation/PlanRule.java"><code>PlanRule.java</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/mealplan/validation/MealPlanValidator.java"><code>MealPlanValidator.java</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/tree/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/mealplan/validation">rule classes</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/src/pantry.ts"><code>pantry.ts</code></a>.</p>
+<p><span class="label">Impact:</span> a new constraint is one new class plus one list entry, and each rule is unit-tested on its own; the package-private constructor lets tests inject a custom rule list. Drawbacks: the default rule list is hard-coded in the constructor rather than injected by Spring, and rules run in a fixed order.</p>
+<div class="tw">Add your own evaluation of the Strategy pattern, for example how the five-day scope change or a new rule was handled.</div>
+
+<h3>5.3 Adapter: the AI provider port</h3>
+<p><span class="label">Problem:</span> the planning workflow needs plans from an AI model, but OpenAI's HTTP and JSON formats should not leak into the workflow, and tests must not call the paid API.</p>
+<p><span class="label">Solution:</span> <code>MealPlanProvider</code> is the interface the workflow expects. <code>OpenAiMealPlanProvider</code> adapts OpenAI's chat API (via <code>RestClient</code>) to it, and the test-only <code>ScriptedProvider</code> returns scripted answers.</p>
+<figure>
+<pre class="mermaid">
+classDiagram
+  direction LR
+  class MealPlanningWorkflow {
+    +MAX_ATTEMPTS = 2
+    +run(request) Result
+  }
+  class MealPlanProvider {
+    &lt;&lt;interface&gt;&gt;
+    +propose(request) MealPlan
+    +repair(request, previousResponse, violations) MealPlan
+  }
+  class OpenAiMealPlanProvider {
+    -RestClient http
+    -AiProperties properties
+  }
+  class ScriptedProvider {
+    &lt;&lt;test double&gt;&gt;
+  }
+  class OpenAI_Chat_API {
+    &lt;&lt;external&gt;&gt;
+  }
+  MealPlanningWorkflow --> MealPlanProvider : depends on
+  MealPlanProvider <|.. OpenAiMealPlanProvider : adapter
+  MealPlanProvider <|.. ScriptedProvider
+  OpenAiMealPlanProvider --> OpenAI_Chat_API : adaptee (HTTPS JSON)
+</pre>
+<figcaption>Figure 6. Adapter pattern participants.</figcaption>
+</figure>
+<pre><code>// MealPlanProvider.java
+public interface MealPlanProvider {
+    MealPlan propose(MealPlanRequest request);
+    MealPlan repair(MealPlanRequest request, String previousResponse, List&lt;Violation&gt; violations);
+}</code></pre>
+<p><span class="label">Code:</span> <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/mealplan/ai/MealPlanProvider.java"><code>MealPlanProvider.java</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/mealplan/ai/OpenAiMealPlanProvider.java"><code>OpenAiMealPlanProvider.java</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/test/java/edu/gatech/cs3300/pantrypilot/mealplan/ScriptedProvider.java"><code>ScriptedProvider.java</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/mealplan/MealPlanningWorkflow.java"><code>MealPlanningWorkflow.java</code></a>.</p>
+<p><span class="label">Impact:</span> the workflow and its six scenario tests (valid first try, one repair, failed repair, malformed answers) run without network access; switching vendors means writing one new adapter. Drawback: the two-method interface is shaped around a propose/repair conversation, so a provider with a different API style would need extra translation.</p>
+<div class="tw">Add your own evaluation of the Adapter pattern.</div>
+</section>
+
+<!-- ============================================================ 6 -->
+<section id="ai">
+<h2>6. AI-Assisted Implementation and Agentic Workflow</h2>
+<h3>6.1 Concrete examples</h3>
+<p>Each example below needs the prompt, the AI output (or a link to it) and what was changed by hand.</p>
+<div class="table-wrap"><table>
+<caption>Table 7. AI-assisted implementation examples (fill one row per team member at minimum)</caption>
+<thead><tr><th>Feature / file</th><th>Tool</th><th>Prompt (summary or quote)</th><th>AI output</th><th>Manual changes</th></tr></thead>
+<tbody>
+<tr><td><code>src/pantry.ai.test.ts</code></td><td>Claude Code</td><td>"Read src/pantry.ts and write Vitest unit tests that exercise every branch, targeting floating-point drift, schema permutations… and the UUID version/variant bits." (recorded in the file header)</td><td>Table-driven unit suite; found open defect D-4</td><td class="tw" style="margin:0">What you edited</td></tr>
+<tr><td>Migration renumbering (V10–V13)</td><td>Cursor</td><td class="tw" style="margin:0">Prompt</td><td>Commits <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/a610a64">a610a64</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/2bed4a5">2bed4a5</a></td><td class="tw" style="margin:0">Manual changes</td></tr>
+<tr><td>Server-side expiry, discards, waste summaries, goals</td><td class="tw" style="margin:0">Tool</td><td class="tw" style="margin:0">Prompt</td><td>Commits <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/14b76c2">14b76c2</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/d7b1429">d7b1429</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/c8be5e2">c8be5e2</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/302d587">302d587</a></td><td class="tw" style="margin:0">Manual changes</td></tr>
+<tr><td>Meal-plan validators and provider adapter</td><td class="tw" style="margin:0">Tool</td><td class="tw" style="margin:0">Prompt</td><td>PRs #23, #24</td><td class="tw" style="margin:0">Manual changes</td></tr>
+<tr><td>Household invites and members</td><td class="tw" style="margin:0">Tool</td><td class="tw" style="margin:0">Prompt</td><td>PR #40</td><td class="tw" style="margin:0">Manual changes</td></tr>
+</tbody></table></div>
+
+<h3>6.2 Effect on productivity and quality</h3>
+<div class="table-wrap"><table>
+<caption>Table 8. Measured or recorded AI effects (from the <a href="Group_20_Project2_Testing.pdf">testing report</a> and the repository)</caption>
+<thead><tr><th>Measure</th><th>Value</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td>Black-box test authoring time</td><td>~90 min traditional vs ~25 min AI-assisted (−72%)</td><td>Testing report §5.2A (self-reported)</td></tr>
+<tr><td>White-box test authoring time</td><td>~60 min traditional vs ~20 min AI-assisted (−67%)</td><td>Testing report §5.2B (self-reported)</td></tr>
+<tr><td>Defects found by AI-generated tests</td><td>D-2 (Restore rounding, fixed in <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/3">#3</a>), D-4 (open, documented)</td><td>Testing report §3</td></tr>
+<tr><td>Defects introduced by AI</td><td class="tw" style="margin:0">Count and describe</td><td></td></tr>
+<tr><td>Prompt iterations / manual corrections</td><td class="tw" style="margin:0">Typical number per feature</td><td></td></tr>
+</tbody></table></div>
+
+<h3>6.3 Bounded agentic workflow (summary)</h3>
+<div class="table-wrap"><table>
+<caption>Table 9. Agentic workflow summary. Full details: <a href="#" class="tw-link">Agentic AI Workflow Report (add link)</a></caption>
+<tbody>
+<tr><th scope="row">Task</th><td>Add custom-quantity consumption to MMF 1 (PR <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/2">#2</a>)</td></tr>
+<tr><th scope="row">Tool</th><td>One coding agent in VS Code using the OpenAI API</td></tr>
+<tr><th scope="row">Human oversight</td><td>Human-set scope and acceptance checkpoints before the agent proceeded; review of the PR before merge</td></tr>
+<tr><th scope="row">Outcome</th><td class="tw" style="margin:0">Result, defects, and what humans changed</td></tr>
+</tbody></table></div>
+<p>The product also contains a bounded agentic loop at runtime: <code>MealPlanningWorkflow</code> proposes, validates deterministically and repairs at most once, and a person must approve the result (<a href="#patterns">Section 5.3</a>).</p>
+
+<h3>6.4 Where AI helped, where it failed, and how we verified it</h3>
+<p>Verification gates that applied to all AI-generated code:</p>
+<ul>
+<li>Every change went through a PR and CI (build, type check, unit, browser and backend tests) before merge.</li>
+<li>AI-generated tests had to run against the real code; tests that encoded a known bug were kept as <code>it.fails</code> (D-4), not deleted.</li>
+<li>Generated Playwright locators were rewritten to role- and label-based queries.</li>
+</ul>
+<div class="tw">In your own words: where AI saved the most time, where it produced wrong or unsafe code (e.g. unscoped locators, missed secure-context bug D-1), and what you would trust it with next time.</div>
+</section>
+
+<!-- ============================================================ 7 -->
+<section id="testing">
+<h2>7. Testing Strategy, Execution and AI Tool Analysis</h2>
+<h3>7.1 Test strategy</h3>
+<div class="table-wrap"><table>
+<caption>Table 10. Test levels, methods and tools</caption>
+<thead><tr><th>Level</th><th>Method</th><th>Tool</th><th>What it covers</th></tr></thead>
+<tbody>
+<tr><td>Unit (frontend)</td><td>White-box: branch-targeted, table-driven</td><td>Vitest + V8 coverage</td><td>Pure logic in <code>pantry.ts</code>, <code>waste.ts</code>, <code>mealPlan.ts</code>, API mappers</td></tr>
+<tr><td>Unit (backend)</td><td>White-box</td><td>JUnit 5</td><td><code>StockRules</code>, plan rules, workflow scenarios with <code>ScriptedProvider</code>, prompt building</td></tr>
+<tr><td>Integration</td><td>Gray-box: real HTTP through Spring, real PostgreSQL</td><td>Spring Boot test + Testcontainers</td><td>Every API: auth, isolation, inventory, expiry, discard, waste, goals, meal plans, invites</td></tr>
+<tr><td>System</td><td>Black-box: equivalence partitions, boundary values, user journeys</td><td>Playwright (Chromium)</td><td>Full UI flows with mocked or local data</td></tr>
+<tr><td>Regression</td><td>Each fixed defect keeps a test</td><td>All of the above, on every PR in CI</td><td>D-1 to D-3 regression tests; D-4 expected failure</td></tr>
+<tr><td>Deployment smoke</td><td>Black-box, manual</td><td>Browser + <code>/api/health</code></td><td>Register, household, add/consume, reload, login, DB health on GCP</td></tr>
+</tbody></table></div>
+
+<h3>7.2 Test cases and outcomes</h3>
+<div class="metrics">
+<div class="metric"><strong>177 / 178</strong><span>Vitest unit tests pass; 1 expected failure (D-4)</span></div>
+<div class="metric"><strong>251</strong><span>backend tests pass in CI (28 suites, 0 failures)</span></div>
+<div class="metric"><strong>86</strong><span>Playwright browser tests pass (18 spec files)</span></div>
+<div class="metric"><strong>99.0%</strong><span>branch coverage of frontend logic modules</span></div>
+</div>
+<div class="table-wrap"><table>
+<caption>Table 11. Representative test cases</caption>
+<thead><tr><th>ID / test</th><th>Type</th><th>Input / steps</th><th>Expected</th><th>Actual</th></tr></thead>
+<tbody>
+<tr><td><code>DiscardApiTests.aDiscardTakesStockAndIsRecordedForHistoryAndAnalytics</code></td><td>Integration</td><td>POST discard of part of an item's stock</td><td>Stock reduced; activity entry and discard record created</td><td><span class="status">Pass</span></td></tr>
+<tr><td><code>DiscardApiTests.aRejectedDiscardChangesNothing</code></td><td>Integration</td><td>Amount over stock (3 of 2 gal), amount 0, unknown reason, negative cost</td><td>400 with a specific message each time; no stock, activity or discard change</td><td><span class="status">Pass</span></td></tr>
+<tr><td><code>HouseholdIsolationIntegrationTests.householdIdsNeverAuthorizeAccessToAnotherHouseholdsResources</code></td><td>Integration (security)</td><td>User B requests user A's item and household ids</td><td>404 for every resource</td><td><span class="status">Pass</span></td></tr>
+<tr><td><code>HouseholdIsolationIntegrationTests.aStaleInventoryEditCannotOverwriteAConcurrentChange</code></td><td>Integration</td><td>Two edits from the same version</td><td>Second edit rejected with a conflict</td><td><span class="status">Pass</span></td></tr>
+<tr><td><code>MealPlanningWorkflowTests.anInvalidProposalIsRepairedOnceWithItsViolations</code></td><td>Unit (white-box)</td><td>Scripted provider returns an invalid then a valid plan</td><td>Two attempts; repair request includes the violations; result valid</td><td><span class="status">Pass</span></td></tr>
+<tr><td><code>MealPlanValidatorTests.requiresExactlyFiveDays</code></td><td>Unit (boundary)</td><td>Plans with 4 days and with 0 days</td><td>"days: must contain exactly 5 days, found N"</td><td><span class="status">Pass</span></td></tr>
+<tr><td><code>WasteGoalApiTests.anInvalidLimitIsRejectedAndKeepsTheOldGoal</code></td><td>Integration</td><td>Set $25, then PUT −1 and an empty body</td><td>400 both times; goal stays $25</td><td><span class="status">Pass</span></td></tr>
+<tr><td><code>server-discard.spec.ts</code>: invalid amounts and costs are caught before anything is sent</td><td>System (black-box)</td><td>Amount 4 with 3 kg in stock; cost −2</td><td>Inline <code>role="alert"</code> message; no request sent</td><td><span class="status">Pass</span></td></tr>
+<tr><td><code>meal-plans.spec.ts</code>: shows AI provider failures and lets the user try again</td><td>System (black-box)</td><td>Mocked 504 timeout, then 503 not configured</td><td>Each provider error is shown and the form stays usable for another try</td><td><span class="status">Pass</span></td></tr>
+<tr><td><code>pantry.ai.test.ts</code>: normalizes 2.3 − 2.2 to 0.1</td><td>Unit (AI-generated)</td><td><code>roundQuantity(2.3 - 2.2)</code></td><td>0.1</td><td><span class="status partial">Expected fail (D-4)</span></td></tr>
+</tbody></table></div>
+<div class="table-wrap"><table>
+<caption>Table 12. V8 coverage of frontend logic modules (<code>npx vitest run --coverage</code> at v2.0, re-run Dec 7, 2026)</caption>
+<thead><tr><th>Scope</th><th>Statements</th><th>Branches</th><th>Functions</th><th>Lines</th></tr></thead>
+<tbody>
+<tr><td>All three modules</td><td>99.18% (244/246)</td><td>99.00% (200/202)</td><td>98.79% (82/83)</td><td>100% (175/175)</td></tr>
+<tr><td><code>pantry.ts</code>, <code>waste.ts</code></td><td>100%</td><td>100%</td><td>100%</td><td>100%</td></tr>
+<tr><td><code>mealPlan.ts</code></td><td>97.36%</td><td>96.36%</td><td>93.75%</td><td>100%</td></tr>
+</tbody></table></div>
+<div class="tw">Add backend coverage (e.g. JaCoCo) if you can, or state that backend coverage was not measured. Add a screenshot of the CI run or Playwright HTML report with a caption.</div>
+
+<h3>7.3 AI tools in black-box and white-box testing</h3>
+<ul>
+<li><span class="label">Black-box:</span> ChatGPT (GPT-4o) and Claude Code were given the README behaviors and asked for equivalence partitions and adversarial inputs (<code>'Infinity'</code>, <code>'abc'</code>, whitespace, <code>0.3 − 0.1</code>). Output became <code>consumption.spec.ts</code> and <code>editing.spec.ts</code>.</li>
+<li><span class="label">White-box:</span> Claude Code read <code>src/main.tsx</code> and <code>src/pantry.ts</code>, mapped catch blocks to fault injection with <code>page.evaluate</code>, and wrote <code>restore.spec.ts</code>, <code>load.spec.ts</code> and <code>pantry.ai.test.ts</code> against a manual branch trace.</li>
+</ul>
+<div class="tw">Describe how AI was used in testing after the Nov 22 milestone (backend integration tests, meal-plan workflow tests), if at all.</div>
+
+<h3>7.4 Comparative analysis: AI-assisted vs. traditional testing</h3>
+<div class="table-wrap"><table>
+<caption>Table 13. AI-assisted vs. traditional testing (testing milestone, Nov 22, plus v2.0 re-measurement)</caption>
+<thead><tr><th>Metric</th><th>Traditional</th><th>AI-assisted</th><th>Difference</th></tr></thead>
+<tbody>
+<tr><td>Black-box authoring time</td><td>~90 min (3 tests)</td><td>~25 min (14 tests)</td><td>−65 min (−72%)</td></tr>
+<tr><td>White-box authoring time</td><td>~60 min (2 tests)</td><td>~20 min (3 tests) + 10 generated from trace</td><td>−40 min (−67%)</td></tr>
+<tr><td>Defects found</td><td>D-1 (crypto.randomUUID on HTTP), 2 UI validation issues</td><td>D-2, D-4, Infinity/whitespace guard gap</td><td>Complementary</td></tr>
+<tr><td>Behavior coverage (README)</td><td>6 of 8</td><td>Added the 2 missing (8 of 8 combined)</td><td>+25%</td></tr>
+<tr><td>Unit branch coverage of <code>pantry.ts</code> (Nov 22)</td><td>100% (26/26)</td><td>96.15% (25/26)</td><td>−1 branch</td></tr>
+<tr><td>Browser branch outcomes</td><td>25 of 40 (62.5%)</td><td>35 of 40 (87.5%)</td><td>+10 outcomes</td></tr>
+<tr><td>Line coverage of <code>pantry.ts</code> at v2.0 (each suite alone)</td><td>100% (<code>pantry.test.ts</code>, 88 tests)</td><td>43.28% (<code>pantry.ai.test.ts</code>, 34 tests)</td><td>AI suite was not updated as <code>pantry.ts</code> grew</td></tr>
+<tr><td>Maintenance</td><td>Shared helpers, role locators</td><td>Repeated steps until refactored by hand</td><td>Equal after refactor</td></tr>
+</tbody></table></div>
+<figure>
+<pre class="mermaid">
+xychart-beta
+  title "Test authoring time (minutes)"
+  x-axis ["Black-box traditional", "Black-box AI", "White-box traditional", "White-box AI"]
+  y-axis "Minutes" 0 --> 100
+  bar [90, 25, 60, 20]
+</pre>
+<figcaption>Figure 7. Self-reported authoring time, traditional vs. AI-assisted (testing report §5.2).</figcaption>
+</figure>
+<div class="tw">Interpret these numbers yourselves: what the time savings cost in review effort, why the AI unit suite fell to 43% line coverage at v2.0, and which method you would use for which kind of test. Note that the times are self-reported estimates.</div>
+</section>
+
+<!-- ============================================================ 8 -->
+<section id="deployment">
+<h2>8. Deployment and Delivery</h2>
+<h3>8.1 Build and deployment to Google Cloud</h3>
+<ol>
+<li><code>npm ci &amp;&amp; npm run build</code> type-checks and bundles the React app into <code>dist/</code>.</li>
+<li><code>dist/</code> is copied into <code>backend/src/main/resources/static/</code>, and <code>mvnw package</code> builds one Spring Boot JAR that serves both the SPA and <code>/api</code>. The workflow checks that <code>index.html</code> is inside the JAR.</li>
+<li><code>scripts/render-app-engine-config.mjs</code> writes a temporary <code>app.deploy.yaml</code> (file mode 600, deleted on exit) from <code>app.yaml</code> plus environment values.</li>
+<li><code>gcloud app deploy</code> uploads the JAR to App Engine Standard (<code>java21</code>, service <code>pantrypilot</code>, F2, max 1 instance) with version <code>r&lt;run id&gt;-&lt;attempt&gt;</code>.</li>
+<li>On startup, Flyway applies any new migrations to Cloud SQL.</li>
+</ol>
+<div class="table-wrap"><table>
+<caption>Table 14. Configuration and secrets</caption>
+<thead><tr><th>Variable</th><th>Source</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>GCP_PROJECT_ID</code>, <code>GAE_SERVICE</code>, <code>GAE_SERVICE_ACCOUNT</code>, <code>CLOUD_SQL_INSTANCE</code>, <code>DATABASE_NAME</code>, <code>DATABASE_USERNAME</code></td><td>GitHub Actions variables</td><td>Deployment target and database connection</td></tr>
+<tr><td><code>DATABASE_PASSWORD</code>, <code>OPENAI_API_KEY</code></td><td>GitHub Actions secrets</td><td>Credentials; only written to the temporary deploy file</td></tr>
+<tr><td><code>DATABASE_URL</code></td><td>Built by the render script</td><td>JDBC URL using the Cloud SQL socket factory</td></tr>
+<tr><td><code>SESSION_COOKIE_SECURE=true</code>, <code>MANAGEMENT_HEALTH_DISKSPACE_PATH=/tmp</code></td><td>Render script</td><td>Secure cookies on HTTPS; disk health check on the writable path (fix in <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/47">#47</a>)</td></tr>
+<tr><td><code>OPENAI_MODEL</code>, <code>OPENAI_TIMEOUT</code></td><td>Defaults in <code>application.properties</code></td><td><code>gpt-4o-mini</code>, 45 s</td></tr>
+</tbody></table></div>
+
+<h3>8.2 CI/CD pipeline</h3>
+<p><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/.github/workflows/ci.yml"><code>ci.yml</code></a> runs on every pull request and every push to <code>main</code>. The <code>frontend</code> job (script tests, build, Vitest, Playwright) and the <code>backend</code> job (<code>mvnw verify</code> with Testcontainers PostgreSQL) run on GitHub-hosted Ubuntu runners and upload their reports. On pushes to <code>main</code> only, the <code>deploy</code> job runs after both pass, on a self-hosted runner that has <code>gcloud</code> installed. A concurrency group stops two deployments from overlapping. The live site keeps running when the runner is offline; only new deployments wait.</p>
+
+<h3>8.3 Containerization</h3>
+<p>The <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/Dockerfile"><code>Dockerfile</code></a> has three stages: <code>node:22-bookworm</code> builds the frontend, <code>maven:3.9.11-eclipse-temurin-21</code> packages the JAR, and <code>eclipse-temurin:21-jre-jammy</code> runs it as non-root user 10001. <code>docker-compose.yml</code> starts this image with a <code>db</code> PostgreSQL service and a named volume. A Cloud Run deployment of the same image is documented in <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/deploy/README.md"><code>deploy/README.md</code></a> as an alternative to App Engine.</p>
+
+<h3>8.4 Links</h3>
+<ul>
+<li>Live app: <a href="https://pantry-pilot-516323.uc.r.appspot.com/">https://pantry-pilot-516323.uc.r.appspot.com/</a> (health: <a href="https://pantry-pilot-516323.uc.r.appspot.com/api/health"><code>/api/health</code></a>)</li>
+<li>Repository: <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300">github.com/Alex-Hanley/Group20_PantryPilot_CS_3300</a></li>
+<li>Release: <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/releases/tag/v2.0">v2.0</a></li>
+</ul>
+</section>
+
+<!-- ============================================================ 9 -->
+<section id="challenges">
+<h2>9. Challenges and Innovations</h2>
+<h3>9.1 Challenges</h3>
+<p>Challenges visible in the repository history (use these as a starting point):</p>
+<div class="table-wrap"><table>
+<caption>Table 15. Challenges and how they were resolved</caption>
+<thead><tr><th>Challenge</th><th>Resolution</th><th>Evidence</th></tr></thead>
+<tbody>
+<tr><td>Parallel branches created clashing Flyway migration numbers</td><td>Renumbered household migrations to V10–V12 and meal plans to V13</td><td><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/a610a64">a610a64</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/2bed4a5">2bed4a5</a></td></tr>
+<tr><td>App Engine health check reported DOWN (disk check on a read-only filesystem)</td><td>Point the disk check at <code>/tmp</code></td><td><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/47">#47</a></td></tr>
+<tr><td><code>crypto.randomUUID</code> missing on plain-HTTP LAN origins (D-1)</td><td><code>getRandomValues</code> v4 fallback</td><td><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/4">#4</a></td></tr>
+<tr><td>Floating-point drift after Restore (D-2)</td><td>Round after Restore; exact decimals on the server</td><td><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/3">#3</a></td></tr>
+<tr><td>Four dependent meal-plan PRs</td><td>Stacked PRs, retargeted to <code>main</code> and merged in order</td><td><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/22">#22</a>–<a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/25">#25</a></td></tr>
+<tr><td>Untrusted AI meal-plan output</td><td>Deterministic validator + one bounded repair + human approval</td><td><code>MealPlanningWorkflow</code></td></tr>
+</tbody></table></div>
+<div class="tw">Add team and AI-related challenges (coordination, merge conflicts, a teammate's late work, AI tools producing wrong code), and say in your own words how you handled them.</div>
+<h3>9.2 Innovations</h3>
+<div class="tw">Describe what sets the project apart, e.g. validating AI output deterministically before a person sees it, Observer-based waste analytics in one transaction, Testcontainers against real PostgreSQL in CI, and the AI-vs-traditional test measurement.</div>
+</section>
+
+<!-- ============================================================ 10 -->
+<section id="outcomes">
+<h2>10. Project Outcomes and Evaluation</h2>
+<div class="table-wrap"><table>
+<caption>Table 16. MMF and objective status at v2.0</caption>
+<thead><tr><th>MMF / objective</th><th>Status</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>MMF 1 Trusted pantry inventory</td><td><span class="status">Complete</span></td><td>Changes from others need a refresh.</td></tr>
+<tr><td>MMF 2 Expiry triage and action queue</td><td><span class="status">Complete</span></td><td>Fixed thresholds (2 and 7 days).</td></tr>
+<tr><td>MMF 3 Constraint-safe meal plan</td><td><span class="status">Complete (5 days)</span></td><td>Needs a provider key with quota.</td></tr>
+<tr><td>MMF 4 Shopping-list reconciliation</td><td><span class="status partial">Partial</span></td><td>No screen or reconciliation.</td></tr>
+<tr><td>MMF 5 Waste analytics and goals</td><td><span class="status">Complete</span></td><td>Costs are user estimates.</td></tr>
+<tr><td>MMF 6 Shared household collaboration</td><td><span class="status partial">Partial</span></td><td>Comment/assignment UI not mounted.</td></tr>
+<tr><td>Deployed on Google Cloud</td><td><span class="status">Complete</span></td><td>App Engine + Cloud SQL.</td></tr>
+<tr><td>CI/CD</td><td><span class="status">Complete</span></td><td>Deploy depends on the self-hosted runner.</td></tr>
+<tr><td>Containerization</td><td><span class="status">Complete</span></td><td>Local and Cloud Run option.</td></tr>
+<tr><td>AI vs. traditional testing comparison</td><td><span class="status">Complete</span></td><td>Section 7.4.</td></tr>
+</tbody></table></div>
+<div class="tw">Write a critical assessment against your initial objectives using the numbers in this report (4 of 6 MMFs complete, test counts, coverage, time saved), and judge how effective AI-assisted and agentic approaches were. Be honest about the partial MMFs.</div>
+</section>
+
+<!-- ============================================================ 11 -->
+<section id="future">
+<h2>11. Future Directions</h2>
+<p>Gaps recorded in the <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/docs/RELEASE_NOTES.md">release notes</a> that point to next steps:</p>
+<ul>
+<li>Finish MMF 4: shopping screen, plan-to-list reconciliation with unit conversion, purchases added to the pantry.</li>
+<li>Mount the comment and assignment controls (MMF 6).</li>
+<li>Store sessions in a shared store so deployments do not sign users out.</li>
+<li>Push household changes in real time instead of requiring a refresh.</li>
+<li>Move deployment off the self-hosted runner (e.g. Workload Identity Federation from GitHub-hosted runners).</li>
+<li>Add backend coverage reporting to CI.</li>
+</ul>
+<div class="tw">Explain which of these you would do first and why, and how you would change your AI tool usage (e.g. keeping AI-generated tests in sync with code, trying other tools).</div>
+</section>
+
+<!-- ============================================================ EC -->
+<section id="extra">
+<h2>Extra Credit</h2>
+<p class="note">Include only the items your team claims in the Presentation &amp; Demo submission comment.</p>
+<h3>More MMFs (+10)</h3>
+<p>MMF 3 (complete, five-day scope) and MMF 4 (partial); user stories, acceptance criteria and status are in <a href="#requirements">Section 3.3</a>.</p>
+<div class="tw">Add captioned screenshots of MMF 3 (and MMF 4 if claimed) from the deployed app. Given MMF 4 is partial, decide whether to claim it.</div>
+<h3>Innovative use of AI in testing (+10)</h3>
+<p>AI-generated fault-injection specs driven by a manual branch trace, an AI unit suite that found D-4, and the measured comparison in <a href="#testing">Section 7.4</a>.</p>
+<div class="tw">Describe what went beyond the requirement and add the evidence.</div>
+<h3>Containerization / Docker (+5)</h3>
+<p>Three-stage <code>Dockerfile</code>, Compose with PostgreSQL and a named volume, and a Cloud Run deployment guide (<a href="#deployment">Section 8.3</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/docs/docker.md"><code>docs/docker.md</code></a>, PR <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/49">#49</a>).</p>
+<div class="tw">State the benefits the team actually got from Docker.</div>
+<h3>AI survey or extensive automated black-box testing (+5)</h3>
+<div class="tw">Confirm survey completion for every member, or point to the black-box tests beyond the requirement with results.</div>
+</section>
+
+<!-- ============================================================ 12 -->
+<section id="team">
+<h2>12. Team Contributions and Professional Presentation</h2>
+<div class="table-wrap"><table>
+<caption>Table 17. Main contributions by member (commit counts on <code>main</code> exclude merge commits)</caption>
+<thead><tr><th>Member</th><th>Main contributions</th><th>Key PRs / commits</th></tr></thead>
+<tbody>
+<tr><td>Alexander Hanley</td><td>Repository setup, inventory UI, account and household flows, App Engine CI/CD and health fix, Cloud Run config, release documentation</td><td>#1, #2, #17, #21, #46, #47, v2.0</td></tr>
+<tr><td>Calvin DiPrete</td><td>Spring Boot backend and APIs, MMF 2 and 5 frontend, test lead</td><td>#11–#14, #16, #18</td></tr>
+<tr><td>Sean Yan</td><td>MMF 3 models, validators, OpenAI adapter, planning workflow, planner screen</td><td>#22–#25, #44</td></tr>
+<tr><td>Youso Lee</td><td>Server-side expiry, discards, waste summaries and goals; defects D-1 to D-3; PR reviews</td><td>#3–#5, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/14b76c2">14b76c2</a>–<a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/302d587">302d587</a></td></tr>
+<tr><td>Obinnam Nwosu</td><td>MMF 4 shopping-list persistence, pantry unit tests, migration integration, merging final PRs</td><td><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/6cfc567">6cfc567</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/a610a64">a610a64</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/commit/b42c4b6">b42c4b6</a></td></tr>
+<tr><td>Austin Renz</td><td>Household invites, members, permissions, comments and assignments; isolation regression tests; Docker; GPT-4o black-box testing</td><td>#40, #49</td></tr>
+</tbody></table></div>
+<div class="tw">Each member should confirm their own row, including documents (testing report, agentic workflow report, presentation).</div>
+</section>
+
+<section id="figures">
+<h2>List of figures and tables</h2>
+<p>Figures: 1 System architecture · 2 GCP deployment · 3 Discard sequence · 4 Observer · 5 Strategy · 6 Adapter · 7 Authoring time chart.</p>
+<p>Tables: 1 Project management · 2 Technology stack · 3 AI tools · 4 Functional requirements · 5 Non-functional requirements · 6 Design decisions · 7 AI examples · 8 AI effects · 9 Agentic workflow · 10 Test strategy · 11 Test cases · 12 Coverage · 13 AI vs. traditional · 14 Configuration · 15 Challenges · 16 Outcomes · 17 Contributions.</p>
+<p>Supporting documents: <a href="Group_20_Project2_Testing.pdf">testing report (Nov 22)</a> · <a href="Presentation_Project2_Team20.pdf">presentation slides</a> · <a href="test-plan/test-plan.html">test plan</a> · <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/docs/meal-plan-contract.md">meal-plan contract</a>.</p>
+</section>
+
+<footer>PantryPilot · CS3300 Team 20 · Project 2 Report · Source baseline: tag <code>v2.0</code> (<code>f9a16cb</code>).</footer>
+</main>
+</div>
+
+<script>
+// Shows how many TEAM TO WRITE blocks are left, so the page is not submitted with gaps.
+(function () {
+  var left = document.querySelectorAll('.tw').length;
+  var banner = document.getElementById('tw-banner');
+  if (left > 0) { banner.textContent = 'Draft: ' + left + ' "TEAM TO WRITE" items remain. Remove every .tw block before submitting.'; banner.hidden = false; }
+})();
+</script>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, theme: 'neutral', securityLevel: 'strict', fontFamily: 'system-ui, sans-serif' });
+</script>
+</body>
+</html>
