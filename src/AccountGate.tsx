@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, errorMessage, type User } from './api';
 import { HouseholdManagement } from './HouseholdManagement';
+import { ThemeToggle } from './ThemeToggle';
 
 export function AccountGate({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -58,6 +59,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
       <strong>PantryPilot</strong>
       {user && <><span>{user.displayName}{user.household && ` · ${user.household.name}`}</span>
         <button onClick={logout} disabled={busy}>Sign out</button></>}
+      <ThemeToggle />
     </div>
     {error && <p role="alert" className="error account-error">{error}</p>}
     {user?.household ? <div key={`${user.id}:${user.household.id}`}><HouseholdManagement user={user} onUserChange={setUser} />{children}</div> : user ? <>
