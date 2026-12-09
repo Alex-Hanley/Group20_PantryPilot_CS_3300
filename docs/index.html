@@ -202,7 +202,6 @@ footer{color:var(--muted);font-size:13px;margin-top:30px}
 </tbody></table></div>
 
 <h3>3.3 MMFs</h3>
-<p class="note">User stories and acceptance criteria below are written from the delivered behavior and tests. Replace them with your proposal's exact wording if it differs.</p>
 
 <div class="mmf"><h4>MMF 1: Trusted pantry inventory <span class="status">Complete</span></h4>
 <p><span class="label">User story:</span> As a household member, I want one shared inventory that everyone can update, so that we all know what food we have.</p>
@@ -372,6 +371,7 @@ sequenceDiagram
 <tr><td>Validate every AI plan deterministically, bounded to 2 calls</td><td>Trust model output; unbounded retries</td><td>Invalid plans never reach the household; cost and latency per request are capped.</td></tr>
 <tr><td>App Engine Standard for production</td><td>Cloud Run container (documented in <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/deploy/README.md"><code>deploy/</code></a>)</td><td>Reused the Project 1 pipeline; JAR deploy rather than container deploy.</td></tr>
 </tbody></table></div>
+<p><em>Written by Alexander Hanley.</em></p>
 <p>Serving the frontend from the Spring Boot JAR gave us one deployment artifact and one origin for the UI and API. This simplified session cookies and CSRF handling. I would use this again for an application of this size. Server-side sessions avoided storing authentication tokens in browser storage. The drawback is that the current in-memory sessions are lost on restart or deployment. I would keep the approach but use shared session storage if we needed multiple instances or persistent sessions across deployments.</p>
 <p>PostgreSQL and Flyway supported shared household data and a reviewable schema history. Browser storage could not support that requirement. I would make the same choice, but coordinate migration numbers earlier because parallel branches caused conflicts. Domain events separated inventory operations from activity and waste recording. This reduced direct dependencies, but made the execution path less obvious. I would keep them where several features respond to the same action and test the transaction behavior explicitly. App Engine let us reuse the Project 1 deployment approach. I would use it again for this project, while moving deployment off a personal laptop if the application needed ongoing support.</p>
 </section>
@@ -434,6 +434,7 @@ void onItemDiscarded(ItemDiscardedEvent event) {
     discards.save(new Discard(event, Instant.now()));
 }</code></pre>
 <p><span class="label">Code:</span> <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/activity/ActivityLogListener.java"><code>ActivityLogListener.java</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/waste/DiscardRecorder.java"><code>DiscardRecorder.java</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/inventory/InventoryChangedEvent.java"><code>InventoryChangedEvent.java</code></a>.</p>
+<p><em>Written by Calvin DiPrete.</em></p>
 <p>We used events instead of direct calls so inventory wouldn't depend on every feature that reacts to stock changes: activity history, waste analytics, and meal-plan history. It worked: after I wrote <code>ActivityLogListener</code> (ed9b59a), Youso added <code>DiscardRecorder</code> and waste-goal events (d7b1429, 302d587) and Sean added meal-plan events (21cbf5c), without inventory importing either package. The listeners run inside the publisher's transaction, so a discard, its activity entry, and its waste record save together or not at all. The cost is that a failing listener rolls back the user's action. Two other drawbacks showed up: <code>InventoryService</code> doesn't show what happens after it publishes, and the shared <code>ActivityLogListener</code> became a merge hotspot (the conflict in PR #44).</p>
 <p>It was worth it. Three people extended history and waste tracking in parallel, and the shared transaction keeps the data consistent. Next time we'd use one listener per feature to avoid the shared file.</p>
 
@@ -478,6 +479,7 @@ public List&lt;Violation&gt; validate(MealPlanRequest request, MealPlan plan) {
 export type ExpiryPolicy = (daysLeft: number) =&gt; ExpiryStatus;
 export const defaultExpiryPolicy = thresholdPolicy(2, 7);</code></pre>
 <p><span class="label">Code:</span> <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/mealplan/validation/PlanRule.java"><code>PlanRule.java</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/mealplan/validation/MealPlanValidator.java"><code>MealPlanValidator.java</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/tree/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/mealplan/validation">rule classes</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/src/pantry.ts"><code>pantry.ts</code></a>.</p>
+<p><em>Written by Sean Yan.</em></p>
 <p>We used Strategy for the meal-plan validator because MMF 3's hard constraints (structure, recipe details, servings, prep time, exclusions) are independent of each other, and each one needs its own error message and its own tests. With each constraint as a PlanRule, MealPlanValidator only runs the list and merges the results. Each violation carries a JSON path (for example days[2].meals[0].recipe.prepMinutes), which the planner screen shows to the user and the repair step sends back to the model.</p>
 <p>The biggest benefit in practice was testability. MealPlanValidatorTests checks every rule on its own, with exact paths and messages, and the package-private constructor lets a test pass in a custom rule list to check the composition. Writing the rules and their tests separately also caught a real bug: List.of(...).contains(null) throws a NullPointerException, so an ingredient with no unit would have crashed the whole validator instead of being reported as a violation (PR #23).</p>
 <p>Five-day scope: the plan length is one constant, MealPlanRequest.DAYS = 5. StructureRule, the prompts and the activity summary all read it, and neither the JSON schema nor any other rule fixes a day count, so going back to seven days would mean changing that constant and two sentences in MealPlanner.tsx, with no rule logic touched. To be accurate, five days was set from the first MMF 3 PR (#22), so the pattern never had to absorb that change mid-implementation, and all five rules were written in one PR (#23). The flexibility is real, but we designed for it rather than used it.</p>
@@ -523,6 +525,7 @@ public interface MealPlanProvider {
     MealPlan repair(MealPlanRequest request, String previousResponse, List&lt;Violation&gt; violations);
 }</code></pre>
 <p><span class="label">Code:</span> <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/mealplan/ai/MealPlanProvider.java"><code>MealPlanProvider.java</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/mealplan/ai/OpenAiMealPlanProvider.java"><code>OpenAiMealPlanProvider.java</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/test/java/edu/gatech/cs3300/pantrypilot/mealplan/ScriptedProvider.java"><code>ScriptedProvider.java</code></a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/backend/src/main/java/edu/gatech/cs3300/pantrypilot/mealplan/MealPlanningWorkflow.java"><code>MealPlanningWorkflow.java</code></a>.</p>
+<p><em>Written by Sean Yan.</em></p>
 <p>We used Adapter because two things had to be true at once: the planning workflow had to call a real model in production, and no test could call the paid API. MealPlanProvider is the two-method port (propose, repair) that MealPlanningWorkflow depends on. OpenAiMealPlanProvider is the only class that knows about OpenAI: the Chat Completions request, strict JSON-schema structured output, the API key and the timeout. It turns every failure into one ProviderException kind (not configured, timeout, unavailable, malformed response, refused). The workflow branches on those kinds, not on HTTP status codes: a malformed answer gets one repair attempt, while a missing key or a timeout stops immediately.</p>
 <p>It was worth it. ScriptedProvider let the workflow tests and the API tests run the whole propose, validate, repair loop, and every failure path, in CI with no key and no network. The adapter itself is tested against a local fake HTTP server (the JDK HttpServer), so the real HTTP code runs, including a real timeout, without contacting OpenAI. It also kept the security-sensitive code in one class: the key is read only from OPENAI_API_KEY on the server, and a test checks that it never appears in an error message. Because of the port, the rest of the app keeps working when no key is configured: planning returns a clear 503 and the pantry features are unaffected (release note 6).</p>
 <p>Limits: the interface is shaped around our propose/repair conversation. repair() takes the model's previous answer as raw text, which assumes a chat-style API that can be shown its own earlier output. The adapter tests show that we handle OpenAI's documented responses, not that a particular key has quota; that is a deployment problem the pattern cannot solve, and the release notes say so. We never switched vendors, so "switching vendors means writing one new adapter" is a design claim we did not test. We would use the pattern again for any paid external API.</p>
@@ -577,7 +580,7 @@ public interface MealPlanProvider {
 <tr><th scope="row">Task</th><td>Add custom-quantity consumption to MMF 1 (PR <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/2">#2</a>)</td></tr>
 <tr><th scope="row">Tool</th><td>One coding agent in the VS Code app using the OpenAI GPT API (GPT 5 Luna), working on the local Git checkout; no subagents</td></tr>
 <tr><th scope="row">Human oversight</th><td>Human-set scope and acceptance checkpoints before the agent proceeded; review of the PR before merge</td></tr>
-<tr><th scope="row">Outcome</th><td>The agreed scope supported positive decimal amounts, rejected consumption above available stock, and recorded successful consumption. The agent implemented the feature, updated tests and documentation, and ran the build and browser tests. The recorded final browser run passed 13 tests. I manually added Rice with 2.5 kg, consumed 0.5 kg, attempted to consume 3 kg, and reloaded. I confirmed that 2 kg remained, the excessive amount was rejected, and the consumption entry persisted. I accepted the result. I also redirected the agent to separate the feature from the initialization PR before merging.</td></tr>
+<tr><th scope="row">Outcome (Alexander Hanley)</th><td>The agreed scope supported positive decimal amounts, rejected consumption above available stock, and recorded successful consumption. The agent implemented the feature, updated tests and documentation, and ran the build and browser tests. The recorded final browser run passed 13 tests. I manually added Rice with 2.5 kg, consumed 0.5 kg, attempted to consume 3 kg, and reloaded. I confirmed that 2 kg remained, the excessive amount was rejected, and the consumption entry persisted. I accepted the result. I also redirected the agent to separate the feature from the initialization PR before merging.</td></tr>
 </tbody></table></div>
 <p>The product also contains a bounded agentic loop at runtime: <code>MealPlanningWorkflow</code> proposes, validates deterministically and repairs at most once, and a person must approve the result (<a href="#patterns">Section 5.3</a>).</p>
 
@@ -657,6 +660,7 @@ public interface MealPlanProvider {
 <li><span class="label">Black-box:</span> ChatGPT (GPT-4o) and Claude Code were given the README behaviors and asked for equivalence partitions and adversarial inputs (<code>'Infinity'</code>, <code>'abc'</code>, whitespace, <code>0.3 − 0.1</code>). Output became <code>consumption.spec.ts</code> and <code>editing.spec.ts</code>.</li>
 <li><span class="label">White-box:</span> Claude Code read <code>src/main.tsx</code> and <code>src/pantry.ts</code>, mapped catch blocks to fault injection with <code>page.evaluate</code>, and wrote <code>restore.spec.ts</code>, <code>load.spec.ts</code> and <code>pantry.ai.test.ts</code> against a manual branch trace.</li>
 </ul>
+<p><em>Written by Calvin DiPrete.</em></p>
 <p>After the Nov 22 testing milestone, AI testing moved from separate test-writing sessions into feature work: each person's coding agent wrote the tests together with the feature code.</p>
 <ul>
 <li>Sean's Claude Code sessions wrote the meal-plan validator, workflow, and API tests. Those tests caught two of the agent's own bugs: a NullPointerException when an ingredient has no unit (PR #23), and an approval message that showed the date in UTC (PR #48).</li>
@@ -690,6 +694,7 @@ xychart-beta
 </pre>
 <figcaption>Figure 7. Self-reported authoring time, traditional vs. AI-assisted (testing report §5.2).</figcaption>
 </figure>
+<p><em>Written by Calvin DiPrete.</em></p>
 <h4>Time saved vs. review cost</h4>
 <p>The AI-assisted suites were written about 67–72% faster, but those numbers are self-reported estimates and leave out the review work the AI output needed afterward:</p>
 <ul>
@@ -763,6 +768,7 @@ xychart-beta
 <tr><td>Four dependent meal-plan PRs</td><td>Stacked PRs, retargeted to <code>main</code> and merged in order</td><td><a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/22">#22</a>–<a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/25">#25</a></td></tr>
 <tr><td>Untrusted AI meal-plan output</td><td>Deterministic validator + one bounded repair + human approval</td><td><code>MealPlanningWorkflow</code></td></tr>
 </tbody></table></div>
+<p><em>Written by Youso Lee.</em></p>
 <p>One of the biggest challenges our team faced was integrating code developed independently by multiple AI agents. Since each agent worked on a separate branch, it did not always have the most recent context of the overall project. This resulted in several database migration conflicts, where different features attempted to use overlapping Flyway migration numbers. We resolved these conflicts by renumbering migrations and merging the latest version of the main branch before integrating additional features. For example, the meal-plan migration was eventually moved from V9 to V13.</p>
 <p>Another challenge was managing pull requests that depended on other unfinished branches. Several pull requests required rebasing and manual conflict resolution before they could be merged. Although AI agents were able to implement individual features relatively quickly, integrating their work into a single functioning application still required significant human involvement.</p>
 <p>We also encountered differences between our local development environment and the production environment. For example, the App Engine disk-space health check initially failed because it attempted to check the read-only application filesystem. This was resolved by changing the health check to use the writable temporary directory (PR #47). Additionally, end-to-end testing revealed a timezone-related bug: the meal-plan approval message showed the draft's date in UTC, so a plan drafted in the evening appeared under the next day's date. It was fixed in PR #48.</p>
@@ -815,6 +821,7 @@ xychart-beta
 <li>Move deployment off the self-hosted runner (e.g. Workload Identity Federation from GitHub-hosted runners).</li>
 <li>Add backend coverage reporting to CI.</li>
 </ul>
+<p><em>Written by Obinnam Nwosu.</em></p>
 <p>I would finish MMF 4 first. The user story and the meal-plan contract already exist, and the missing behavior was implemented on branches that never reached the release. Putting that code on main, deploying it, and checking it on the live app closes a gap we already paid for. Mounting MMF 6's comment and assignment controls is next, for the same reason: the API is there and the screen is not. Shared sessions and live refresh matter, but they are not a missing MMF.</p>
 <p>Next time I would use the AI tool differently. Before it adds a Flyway file, I would tell it which version numbers are already taken. After it says a pull request is merged, I would open the release tag and check the files are actually there. I would not call a UI done without opening it in a browser.</p>
 </section>
@@ -822,7 +829,6 @@ xychart-beta
 <!-- ============================================================ EC -->
 <section id="extra">
 <h2>Extra Credit</h2>
-<p class="note">Include only the items your team claims in the Presentation &amp; Demo submission comment.</p>
 <h3>More MMFs (+10)</h3>
 <p>We claim MMF 3 (constraint-safe meal planning, complete at five-day scope). MMF 4 is partial on v2.0 and is not claimed, because it does not work end to end on the deployed app. The user story, acceptance criteria and status are in <a href="#requirements">Section 3.3</a>.</p>
 <figure>
@@ -842,10 +848,10 @@ xychart-beta
 <figcaption>Figure 12. Household Recent activity records each draft and the approval, so every member can see who changed the meal plan.</figcaption>
 </figure>
 <h3>Innovative use of AI in testing (+10)</h3>
-<p>AI-generated fault-injection specs driven by a manual branch trace, an AI unit suite that found D-4, and the measured comparison in <a href="#testing">Section 7.4</a>.</p>
 <p>Beyond the required AI-assisted black-box and white-box tests, the team used AI in three further ways. Claude Code mapped each error-handling branch in the source to a failure it could force and wrote fault-injection browser specs (<code>restore.spec.ts</code>, <code>load.spec.ts</code>); these reached 34 of 40 branch outcomes versus 25 of 40 for the traditional specs, and the AI unit suite found defect D-4. To test the AI meal planner without the paid API, the team built <code>ScriptedProvider</code>, a scripted fake AI that runs the full propose, validate and repair loop and every failure path in CI. The coding agents&#8217; own tests also caught their own bugs (PRs <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/23">#23</a> and <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/48">#48</a>). <a href="#testing">Section 7.4</a> measures these results against traditional testing.</p>
 <h3>Containerization / Docker (+5)</h3>
 <p>Three-stage <code>Dockerfile</code>, Compose with PostgreSQL and a named volume, and a Cloud Run deployment guide (<a href="#deployment">Section 8.3</a>, <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/docs/docker.md"><code>docs/docker.md</code></a>, PR <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/pull/49">#49</a>).</p>
+<p><em>Written by Austin Renz.</em></p>
 <p>I implemented a multi stage Dockerfile and Docker Compose setup that builds the React frontend and Spring Boot backend into one application image and runs it with PostgreSQL. Docker makes the environment reproducible, reduced our setup differences, and provided health checks and consistent database storage, which allowed the complete application to just be started up with docker compose up.</p>
 <h3>AI survey or extensive automated black-box testing (+5)</h3>
 <p>All six team members completed the AI survey.</p>
@@ -856,7 +862,7 @@ xychart-beta
 <section id="team">
 <h2>12. Team Contributions and Professional Presentation</h2>
 <div class="table-wrap"><table>
-<caption>Table 17. Main contributions by member (commit counts on <code>main</code> exclude merge commits)</caption>
+<caption>Table 17. Main contributions by member</caption>
 <thead><tr><th>Member</th><th>Main contributions</th><th>Key PRs / commits</th></tr></thead>
 <tbody>
 <tr><td>Alexander Hanley</td><td>Repository setup, pantry inventory and custom consumption, account and household setup, backend-connected inventory and activity, CI reporting, API documentation, deployment configuration, App Engine and Cloud SQL setup, deployment health-check repair, and final release documentation.</td><td>#1, #2, #17–#21, #46, #47, #50</td></tr>
@@ -883,7 +889,7 @@ xychart-beta
 <p><span class="label">Feature / commits:</span> Moved the expiry and waste features (MMF 2 and MMF 5) from the browser onto the server as four stacked changes: best-by dates and snoozes (commit 14b76c2), server-recorded discards (d7b1429), household waste summaries and filters (c8be5e2), and monthly waste goals with CSV export (302d587).</p>
 <p><span class="label">AI tool:</span> Claude</p>
 <p><span class="label">Prompt:</span> I gave Claude Alex's task message listing my four backend-integration tasks and asked it to build all four as stacked PRs. I chose to build the frontend on top of Alex's not-yet-merged account and server-inventory branch (#17/#18) and to receive ready-made git branches, then asked for short one-to-two-line PR descriptions.</p>
-<p><span class="label">AI output:</span> Four stacked branches, each with a Flyway migration, Java service and controller code, Java and TypeScript tests, Playwright end-to-end tests, and a PR description, delivered as a git bundle. Its workspace couldn't reach Maven Central, so it checked the Java code with a syntax-parse script and a type-check harness instead of running the backend tests; those first ran in CI.</p>
+<p><span class="label">AI output:</span> Four stacked branches, each with a Flyway migration, Java service and controller code, Java and TypeScript tests, Playwright end-to-end tests, and a PR description, delivered as a git bundle. Its workspace couldn't reach Maven Central, so it checked the Java code with a syntax-parse script and a type-check harness instead of running the backend tests.</p>
 <p><span class="label">Changed by hand:</span> I verified all of the tests and code manually in my own terminal rather than trusting the agent's own checks. My main job was directing Claude: specifying the exact work and flow I wanted, deciding the final design, and, when I didn't like something, working around it and re-prompting with clearer instructions. When I hit errors running the code on my end, I debugged them myself, working out why each error happened and how to fix it. Before merging, the migrations were renumbered from V2–V4 to V6–V8 so they wouldn't collide with teammates' migrations.</p></div>
 <div class="mmf"><h4>Obinnam Nwosu</h4>
 <p><span class="label">Feature / PR:</span> MMF 4 shopping-list persistence. Files: the shopping package, V5__shopping_lists.sql, and ShoppingListPersistenceTests. Pull request #30, commit 6cfc567.</p>
