@@ -781,7 +781,7 @@ xychart-beta
 <tbody>
 <tr><td>MMF 1 Trusted pantry inventory</td><td><span class="status">Complete</span></td><td>Changes from others need a refresh.</td></tr>
 <tr><td>MMF 2 Expiry triage and action queue</td><td><span class="status">Complete</span></td><td>Fixed thresholds (2 and 7 days).</td></tr>
-<tr><td>MMF 3 Constraint-safe meal plan</td><td><span class="status">Complete (5 days)</span></td><td>Needs a provider key with quota.</td></tr>
+<tr><td>MMF 3 Constraint-safe meal plan</td><td><span class="status">Complete (5 days)</span></td><td>Generates and approves plans on the deployed app (<a href="#extra">Figures 9&ndash;12</a>).</td></tr>
 <tr><td>MMF 4 Shopping-list reconciliation</td><td><span class="status partial">Partial</span></td><td>No screen or reconciliation.</td></tr>
 <tr><td>MMF 5 Waste analytics and goals</td><td><span class="status">Complete</span></td><td>Costs are user estimates.</td></tr>
 <tr><td>MMF 6 Shared household collaboration</td><td><span class="status partial">Partial</span></td><td>Comment/assignment UI not mounted.</td></tr>
@@ -825,7 +825,22 @@ xychart-beta
 <p class="note">Include only the items your team claims in the Presentation &amp; Demo submission comment.</p>
 <h3>More MMFs (+10)</h3>
 <p>We claim MMF 3 (constraint-safe meal planning, complete at five-day scope). MMF 4 is partial on v2.0 and is not claimed, because it does not work end to end on the deployed app. The user story, acceptance criteria and status are in <a href="#requirements">Section 3.3</a>.</p>
-<div class="tw">Add captioned screenshots of MMF 3 from the deployed app (Sean).</div>
+<figure>
+<img src="img/mmf3-1-constraints.jpg" alt="PantryPilot meal-plan form with 2 servings, lunch and dinner, a 45-minute limit, peanut and shellfish excluded and Korean and Mexican preferred, above the saved plans list showing the new draft" style="max-width:100%;height:auto">
+<figcaption>Figure 9. MMF 3 planner on the deployed app: 2 servings, lunch and dinner, 45-minute prep limit, no peanut or shellfish, Korean and Mexican preferred. Proposing a plan saves it as a draft under Saved plans.</figcaption>
+</figure>
+<figure>
+<img src="img/mmf3-2-draft.jpg" alt="Five-day draft plan with ten Korean and Mexican recipes, a banner saying the first plan passed every check, and Approve plan and Discard draft buttons" style="max-width:100%;height:auto">
+<figcaption>Figure 10. The generated five-day draft: ten recipes, each 45 minutes or less, 2 servings, Korean or Mexican. The banner reports that the AI&#39;s first plan passed every validator check, so no repair round was needed. Approve plan and Discard draft are the human approval step; nothing reaches the shopping list without it.</figcaption>
+</figure>
+<figure>
+<img src="img/mmf3-3-approved.jpg" alt="The same plan marked Approved, with the drafted and approved times, and the note that it is ready for the shopping list" style="max-width:100%;height:auto">
+<figcaption>Figure 11. After approval the plan is marked Approved, with who drafted and approved it and when (drafted 8:52:21 PM, approved 8:52:34 PM, Dec 8, 2026). Only approved plans are used for the shopping list.</figcaption>
+</figure>
+<figure>
+<img src="img/mmf3-4-activity.jpg" alt="Household Recent activity list showing the meal-plan draft and approval entries by Sean Yan" style="max-width:100%;height:auto">
+<figcaption>Figure 12. Household Recent activity records each draft and the approval, so every member can see who changed the meal plan.</figcaption>
+</figure>
 <h3>Innovative use of AI in testing (+10)</h3>
 <p>AI-generated fault-injection specs driven by a manual branch trace, an AI unit suite that found D-4, and the measured comparison in <a href="#testing">Section 7.4</a>.</p>
 <div class="tw">Describe what went beyond the requirement and add the evidence.</div>
@@ -898,7 +913,7 @@ xychart-beta
 
 <section id="figures">
 <h2>List of figures and tables</h2>
-<p>Figures: 1 System architecture · 2 GCP deployment · 3 Discard sequence · 4 Observer · 5 Strategy · 6 Adapter · 7 Authoring time chart · 8 JaCoCo backend coverage.</p>
+<p>Figures: 1 System architecture · 2 GCP deployment · 3 Discard sequence · 4 Observer · 5 Strategy · 6 Adapter · 7 Authoring time chart · 8 JaCoCo backend coverage · 9&ndash;12 MMF 3 on the deployed app (constraints, draft, approved plan, household activity).</p>
 <p>Tables: 1 Project management · 2 Technology stack · 3 AI tools · 4 Functional requirements · 5 Non-functional requirements · 6 Design decisions · 7 AI-assisted implementation by member · 8 AI effects (testing) · 9 Agentic workflow · 10 Test strategy · 11 Test cases · 12 Coverage · 13 AI vs. traditional · 14 Configuration · 15 Challenges · 16 Outcomes · 17 Contributions · A1 AI effects by member.</p>
 <p>Supporting documents: <a href="Group_20_Project2_Testing.pdf">testing report (Nov 22)</a> · <a href="Group_20_Agentic_AI_Workflow_Report.pdf">Agentic AI Workflow Report</a> · <a href="Presentation_Project2_Team20.pdf">presentation slides</a> · <a href="test-plan/test-plan.html">test plan</a> · <a href="https://github.com/Alex-Hanley/Group20_PantryPilot_CS_3300/blob/v2.0/docs/meal-plan-contract.md">meal-plan contract</a>.</p>
 </section>
