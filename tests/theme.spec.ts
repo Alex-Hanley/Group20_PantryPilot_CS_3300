@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 test('theme picker switches palettes and remembers the choice', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/?mode=account');
-  const picker = page.getByLabel('Theme');
+  const picker = page.getByLabel('Theme preference');
   await expect(picker).toHaveValue('system');
   expect(await background(page)).toBe(light);
 
@@ -21,10 +21,10 @@ test('theme picker switches palettes and remembers the choice', async ({ page })
   expect(await background(page)).toBe(dark);
 
   await page.reload();
-  await expect(page.getByLabel('Theme')).toHaveValue('dark');
+  await expect(page.getByLabel('Theme preference')).toHaveValue('dark');
   expect(await background(page)).toBe(dark);
 
-  await page.getByLabel('Theme').selectOption('system');
+  await page.getByLabel('Theme preference').selectOption('system');
   await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.*/);
   expect(await background(page)).toBe(light);
 });
@@ -32,9 +32,9 @@ test('theme picker switches palettes and remembers the choice', async ({ page })
 test('system theme follows the OS, and an explicit light choice overrides it', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/?mode=account');
-  await expect(page.getByLabel('Theme')).toHaveValue('system');
+  await expect(page.getByLabel('Theme preference')).toHaveValue('system');
   expect(await background(page)).toBe(dark);
 
-  await page.getByLabel('Theme').selectOption('light');
+  await page.getByLabel('Theme preference').selectOption('light');
   expect(await background(page)).toBe(light);
 });

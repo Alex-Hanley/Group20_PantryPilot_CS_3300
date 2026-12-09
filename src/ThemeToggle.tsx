@@ -4,7 +4,7 @@ import { applyTheme, browserStorage, parseTheme, readTheme, saveTheme, themeOpti
 export function ThemeToggle() {
   const [theme, setTheme] = useState(() => readTheme(browserStorage()));
   return <label className="theme-select">Theme
-    <select value={theme} onChange={event => {
+    <select aria-label="Theme preference" value={theme} onChange={event => {
       const next = parseTheme(event.target.value);
       setTheme(next);
       saveTheme(browserStorage(), next);
